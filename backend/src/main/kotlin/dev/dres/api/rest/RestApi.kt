@@ -151,6 +151,7 @@ object RestApi {
             ListTeamHandler(),
             ListTasksHandler(),
             ListTaskTypePresetsHandler(),
+            ListSubmissionOptionsHandler(),
             GetTeamLogoHandler(),
 
             // Submission
@@ -167,7 +168,7 @@ object RestApi {
             GetEvaluationStateHandler(),
             GetTaskHintHandler(store, cache),
             GetTaskTargetHandler(store, cache),
-            GetCurrentTaskHandler(),
+            GetCurrentTaskHandler(store),
             GetSubmissionInfoHandler(store),
             GetSubmissionAfterInfoHandler(store),
             GetSubmissionHistoryInfoHandler(store),

@@ -5,3 +5,18 @@
 .checkbox-section mat-checkbox {
   margin: 0 12px;
 }
+
+.filter-entry {
+  margin-bottom: 4px;
+}
+
+.filter-parameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 4px 0 12px 36px;
+}
+
+.filter-parameter {
+  width: 220px;
+}

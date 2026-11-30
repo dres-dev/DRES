@@ -6,10 +6,15 @@ import {
   ApiHintOption,
   ApiScoreOption,
   ApiSubmissionOption,
+  ApiSubmissionOptionSpec,
+  ApiSubmissionParameterSpec,
+  ApiSubmissionParameterType,
   ApiTargetOption,
   ApiTaskOption,
   ApiTaskType,
+  TemplateService,
 } from '../../../../../../openapi';
+import { catchError, of } from 'rxjs';
 
 /**
  * Wrapper to be able to have an enum value boolean tuple
@@ -72,9 +77,13 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
   /** Names that must not be used for this task type (other task types in the template). */
   private reservedNames: string[] = [];
 
+  /** Declared parameters per submission option, as served by the backend. */
+  optionSpecs = new Map<ApiSubmissionOption, ApiSubmissionOptionSpec>();
+
   constructor(
     public dialogRef: MatDialogRef<CreateTaskTypeDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) dialogData: ApiTaskType | CreateTaskTypeDialogData
+    @Inject(MAT_DIALOG_DATA) dialogData: ApiTaskType | CreateTaskTypeDialogData,
+    private templateService: TemplateService
   ) {
     if (dialogData && ('taskType' in dialogData || 'edit' in dialogData || 'existingNames' in dialogData)) {
       const d = dialogData as CreateTaskTypeDialogData;
@@ -136,9 +145,11 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
   /**
    * Adds a new parameter entry to the list of parameter entries.
    */
-  public addParameter() {
+  public addParameter(prefill: [string, string, string] | null = null) {
     (this.form.get('parameters') as UntypedFormArray).push(
-      new UntypedFormArray([new UntypedFormControl(null), new UntypedFormControl(null), new UntypedFormControl(null)])
+      new UntypedFormArray(prefill
+        ? prefill.map((v) => new UntypedFormControl(v))
+        : [new UntypedFormControl(null), new UntypedFormControl(null), new UntypedFormControl(null)])
     );
   }
 
@@ -170,7 +181,8 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
 
   save(): void {
     this.form.markAllAsTouched();
-    if (this.form.valid) {
+    (this.form.get('optionParameters') as UntypedFormGroup).markAllAsTouched();
+    if (this.form.valid && this.declaredParametersValid()) {
       this.dialogRef.close(this.fetchFromForm());
     }
   }
@@ -185,6 +197,121 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
 
   import(): void {
     // TODO
+  }
+
+  /**
+   * Loads the declared parameters and splits the existing configuration into declared values and leftover ones.
+   *
+   * Declared values go into their own controls, everything else stays in the advanced table, so nothing is lost when
+   * the declarations arrive after the dialog opened.
+   */
+  private loadOptionSpecs(): void {
+    this.templateService
+      .getApiV2TemplateSubmissionOptionsList()
+      .pipe(catchError(() => of([] as Array<ApiSubmissionOptionSpec>)))
+      .subscribe((specs) => {
+        specs.forEach((spec) => this.optionSpecs.set(spec.option, spec));
+        /* The controls are created here, not in init(): the declarations arrive after the form exists. */
+        this.form.setControl('optionParameters', this.optionParameterControls());
+        this.applyExistingParameters();
+      });
+  }
+
+  /** Moves the values of the edited type into the declared controls. */
+  private applyExistingParameters(): void {
+    const leftover: Array<[string, string, string]> = [];
+    for (const [option, name, value] of this.allExistingParameters()) {
+      const parameter = this.optionSpecs.get(option)?.parameters.find((p) => p.name === name);
+      if (parameter) {
+        this.controlFor(option, parameter)?.setValue(value);
+      } else {
+        leftover.push([option, name, value]);
+      }
+    }
+    (this.form.get('parameters') as UntypedFormArray).clear();
+    leftover.forEach((p) => this.addParameter(p));
+  }
+
+  /** All configuration values of the edited type, split into option and parameter name. */
+  private allExistingParameters(): Array<[ApiSubmissionOption, string, string]> {
+    const result: Array<[ApiSubmissionOption, string, string]> = [];
+    for (const key in this.data?.configuration ?? {}) {
+      const [option, ...rest] = key.split('.');
+      result.push([option as ApiSubmissionOption, rest.join('.'), this.data.configuration[key]]);
+    }
+    return result;
+  }
+
+  /** Form group with one control per declared parameter of every option. */
+  private optionParameterControls(): UntypedFormGroup {
+    const group: Record<string, UntypedFormGroup> = {};
+    for (const option of Object.values(ApiSubmissionOption)) {
+      const parameters: Record<string, UntypedFormControl> = {};
+      for (const parameter of this.parametersOf(option)) {
+        parameters[parameter.name] = new UntypedFormControl('');
+      }
+      group[option] = new UntypedFormGroup(parameters);
+    }
+    return new UntypedFormGroup(group);
+  }
+
+  /** Declared parameters of [option]. */
+  public parametersOf(option: ApiSubmissionOption): Array<ApiSubmissionParameterSpec> {
+    return this.optionSpecs.get(option)?.parameters ?? [];
+  }
+
+  /** Description of [option], if the backend declared one. */
+  public descriptionOf(option: ApiSubmissionOption): string | null {
+    return this.optionSpecs.get(option)?.description ?? null;
+  }
+
+  /** The form control holding the value of [parameter] of [option]. */
+  public controlFor(option: ApiSubmissionOption, parameter: ApiSubmissionParameterSpec): UntypedFormControl {
+    const control = (this.form.get('optionParameters') as UntypedFormGroup).get(option)?.get(parameter.name);
+    return control as UntypedFormControl;
+  }
+
+  /** Hint for the input of [parameter]. */
+  public placeholderOf(parameter: ApiSubmissionParameterSpec): string {
+    return parameter.unit ? `${parameter.label} [${parameter.unit}]` : parameter.label;
+  }
+
+  /** True, if [parameter] is a free text parameter. */
+  public isText(parameter: ApiSubmissionParameterSpec): boolean {
+    return parameter.type === ApiSubmissionParameterType.TEXT;
+  }
+
+  /** True, if [parameter] is a yes/no parameter. */
+  public isBoolean(parameter: ApiSubmissionParameterSpec): boolean {
+    return parameter.type === ApiSubmissionParameterType.BOOLEAN;
+  }
+
+  /** Error message for an invalid value of [parameter], or null. */
+  public parameterError(option: ApiSubmissionOption, parameter: ApiSubmissionParameterSpec): string | null {
+    const control = this.controlFor(option, parameter);
+    if (!control || !control.touched) {
+      return null;
+    }
+    return this.isValid(parameter, control.value) ? null : `Must be ${parameter.rangeDescription}.`;
+  }
+
+  /** True, if [raw] satisfies [parameter]. */
+  private isValid(parameter: ApiSubmissionParameterSpec, raw: unknown): boolean {
+    const value = (raw ?? '').toString().trim();
+    if (value === '') {
+      return true;
+    }
+    if (parameter.type === ApiSubmissionParameterType.INTEGER) {
+      const number = Number(value);
+      if (!Number.isInteger(number)) {
+        return false;
+      }
+      return (parameter.minimum == null || number >= parameter.minimum) && (parameter.maximum == null || number <= parameter.maximum);
+    }
+    if (parameter.type === ApiSubmissionParameterType.BOOLEAN) {
+      return value === 'true' || value === 'false';
+    }
+    return value.length > 0;
   }
 
   private init() {
@@ -239,7 +366,11 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
             new UntypedFormArray([new UntypedFormControl(v[0]), new UntypedFormControl(v[1]), new UntypedFormControl(v[2])])
         )
       ),
+
+      /* Declared parameters: one group per submission option. */
+      optionParameters: this.optionParameterControls(),
     });
+    this.loadOptionSpecs();
   }
 
   /** Validator that prevents the use of a name that is already used by another task type of the template. */
@@ -270,6 +401,33 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
     } as ApiTaskType;
   }
 
+  /** True, if every entered value of an activated option fits its declaration. */
+  private declaredParametersValid(): boolean {
+    const active = (this.form.get('filters') as UntypedFormArray).controls.map((c) => c.value as ApiSubmissionOption);
+    return active.every((option) =>
+      this.parametersOf(option).every((parameter) => this.isValid(parameter, this.controlFor(option, parameter)?.value))
+    );
+  }
+
+  /**
+   * Collects the values of the declared parameters of the activated options.
+   *
+   * Only activated options are collected, so a value cannot survive on a filter that was switched off again.
+   */
+  private fetchDeclaredParameters(): Record<string, string> {
+    const configuration: Record<string, string> = {};
+    const active = (this.form.get('filters') as UntypedFormArray).controls.map((c) => c.value as ApiSubmissionOption);
+    for (const option of active) {
+      for (const parameter of this.parametersOf(option)) {
+        const value = (this.controlFor(option, parameter)?.value ?? '').toString().trim();
+        if (value !== '') {
+          configuration[`${option}.${parameter.name}`] = value;
+        }
+      }
+    }
+    return configuration;
+  }
+
   /**
    * Fetches the named configuration parameters for the given domain.
    *
@@ -277,7 +435,7 @@ export class CreateTaskTypeDialogComponent implements OnInit, AfterViewInit {
    * @private The object encoding the named paramters.
    */
   private fetchConfigurationParameters(): any {
-    const obj = {};
+    const obj = this.fetchDeclaredParameters();
     (this.form.get('parameters') as UntypedFormArray).controls.forEach((c) => {
       const cast = (c as UntypedFormArray).controls;
       obj[`${cast[0].value}.${cast[1].value}`] = cast[2].value;

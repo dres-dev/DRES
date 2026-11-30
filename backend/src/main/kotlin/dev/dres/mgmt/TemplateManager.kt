@@ -3,7 +3,9 @@ package dev.dres.mgmt
 import dev.dres.DRES
 import dev.dres.api.rest.types.template.ApiEvaluationTemplate
 import dev.dres.api.rest.types.template.ApiEvaluationTemplateOverview
+import dev.dres.api.rest.types.template.tasks.ApiTaskType
 import dev.dres.api.rest.types.template.tasks.ApiTargetType
+import dev.dres.api.rest.types.template.tasks.options.ApiSubmissionOption
 import dev.dres.api.rest.types.template.team.ApiTeam
 import dev.dres.data.model.admin.DbUser
 import dev.dres.data.model.media.DbMediaCollection
@@ -17,6 +19,7 @@ import dev.dres.data.model.template.team.DbTeam
 import dev.dres.data.model.template.team.DbTeamGroup
 import dev.dres.data.model.template.team.TeamId
 import dev.dres.mgmt.cache.CacheManager
+import dev.dres.run.filter.SubmissionOptionSpecs
 import jetbrains.exodus.database.TransientEntityStore
 import kotlinx.dnq.creator.findOrNew
 import kotlinx.dnq.query.*
@@ -62,6 +65,32 @@ object TemplateManager {
     }
 
     fun getTemplate(templateId: TemplateId): ApiEvaluationTemplate? = this.store.transactional (true){  getDbTemplate(templateId)?.toApi() }
+
+    /**
+     * Validates the submission configuration of a task type.
+     *
+     * Rejects parameters for options that are not enabled, unknown parameters, and values that do not fit the
+     * declared type or range. Limits must be at least 1: a configured `0` would silently block every submission.
+     *
+     * @param apiTaskType The task type to validate.
+     */
+    private fun validateSubmissionConfiguration(apiTaskType: ApiTaskType) {
+        val active = apiTaskType.submissionOptions.toSet()
+        for ((key, value) in Parameters.normalizeLegacyKeys(apiTaskType.configuration)) {
+            val prefix = key.substringBefore('.', missingDelimiterValue = "")
+            val option = ApiSubmissionOption.values().firstOrNull { it.name == prefix } ?: continue
+            if (option !in active) {
+                throw IllegalArgumentException("Task type '${apiTaskType.name}' configures '$key', but the submission option $option is not enabled for it.")
+            }
+            val spec = SubmissionOptionSpecs.of(option)
+            val name = key.substringAfter('.')
+            val parameter = spec.parameters.firstOrNull { it.name == name }
+                ?: throw IllegalArgumentException("Submission option $option has no parameter '$name' in task type '${apiTaskType.name}'. Known parameters: ${spec.parameters.joinToString { it.name }}.")
+            if (parameter.validate(value) == null) {
+                throw IllegalArgumentException("Parameter '$key' of task type '${apiTaskType.name}' must be ${parameter.rangeDescription}, but '${value}' was given.")
+            }
+        }
+    }
 
     private fun getDbTemplate(templateId: TemplateId): DbEvaluationTemplate? = this.store.transactional(true) {
         DbEvaluationTemplate.query((DbEvaluationTemplate::id) eq templateId).firstOrNull()
@@ -135,6 +164,7 @@ object TemplateManager {
 
         /* 4. Update task types. */
         for (apiTaskType in apiEvaluationTemplate.taskTypes) {
+            validateSubmissionConfiguration(apiTaskType)
             val taskType =
                 DbTaskType.findOrNew(DbTaskType.query((DbTaskType::name eq apiTaskType.name) and (DbTaskType::evaluation eq dbEvaluationTemplate))) {
                     this.name = apiTaskType.name

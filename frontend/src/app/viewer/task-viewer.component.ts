@@ -9,6 +9,7 @@ import {
   ApiEvaluationInfo,
   ApiEvaluationState,
   ApiHintContent,
+  ApiSubmissionBudget,
   ApiTargetContent,
   EvaluationService,
 } from '../../../openapi';
@@ -109,6 +110,9 @@ export class TaskViewerComponent implements AfterViewInit, OnDestroy {
 
   /** Observable that fires whenever the active task template changes. Emits the {@link ApiEvaluationState} that triggered the fire. */
   currentTaskName: Observable<string>;
+
+  /** How much of each configured submission limit the team has left on the current task. */
+  submissionBudget: Observable<Array<ApiSubmissionBudget>>;
 
   /** Time that is still left (only when a task is running). */
   timeLeft: Observable<number>;
@@ -314,6 +318,11 @@ export class TaskViewerComponent implements AfterViewInit, OnDestroy {
       map(([info, state]) => info.taskTemplates.find((t) => t.templateId == state.taskTemplateId)?.name)
     );
 
+    /* Observable for the remaining submission budget of the current task. */
+    this.submissionBudget = combineLatest([this.info, this.taskChanged]).pipe(
+      map(([info, state]) => info.taskTemplates.find((t) => t.templateId == state.taskTemplateId)?.submissionBudget ?? [])
+    );
+
     /* Observable for the time that is still left. */
     this.timeLeft = clock.pipe(
       map((s) => s.timeLeft),
@@ -326,6 +335,16 @@ export class TaskViewerComponent implements AfterViewInit, OnDestroy {
 
     /* Observable for the time that has elapsed. */
     this.timeElapsed = clock.pipe(map((s) => s.timeElapsed));
+  }
+
+  /** Readable name of the limit behind [budget]. */
+  public budgetLabel(budget: ApiSubmissionBudget): string {
+    return budget.option.replace(/^LIMIT_/, '').replace(/_(PER|AND)_/g, ' $1 ').toLowerCase();
+  }
+
+  /** How many attempts [budget] still allows. */
+  public remaining(budget: ApiSubmissionBudget): number {
+    return Math.max(0, budget.limit - budget.used);
   }
 
   /**

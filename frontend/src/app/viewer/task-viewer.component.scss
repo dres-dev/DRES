@@ -21,3 +21,19 @@ p.preview-text {
   vertical-align: middle;
   display: table-cell;
 }
+
+.budget {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.budget .exhausted {
+  opacity: 0.5;
+  text-decoration: line-through;
+}

@@ -26,6 +26,11 @@
     <!-- VIEWER_PLAYBACK -->
     <div *ngIf="(viewerState | async) === 4">
       <h2 style="text-align: center">{{ currentTaskName | async }} ({{ toFormattedTime(timeLeft | async) }})</h2>
+      <ul class="budget" *ngIf="(submissionBudget | async)?.length">
+        <li *ngFor="let budget of submissionBudget | async" [class.exhausted]="remaining(budget) === 0">
+          {{ budgetLabel(budget) }}: {{ remaining(budget) }} of {{ budget.limit }} left
+        </li>
+      </ul>
       <div *ngIf="currentTaskHint | async">
         <app-text-object-preview [queryContent]="currentHintContent"></app-text-object-preview>
         <app-video-object-preview
@@ -39,6 +44,11 @@
     <!-- VIEWER_TASK_ENDED -->
     <div *ngIf="(viewerState | async) === 5">
       <h2 class="header">{{ currentTaskName | async }} (Task complete)</h2>
+      <ul class="budget" *ngIf="(submissionBudget | async)?.length">
+        <li *ngFor="let budget of submissionBudget | async" [class.exhausted]="remaining(budget) === 0">
+          {{ budgetLabel(budget) }}: {{ remaining(budget) }} of {{ budget.limit }} left
+        </li>
+      </ul>
       <div *ngIf="currentTargetContent | async">
         <app-text-object-preview [queryContent]="currentTargetContent"></app-text-object-preview>
         <app-video-object-preview [queryObject]="currentTargetContent" [muted]="true"></app-video-object-preview>

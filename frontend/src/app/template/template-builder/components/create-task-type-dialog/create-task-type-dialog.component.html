@@ -1,6 +1,7 @@
 <h1 mat-dialog-title>{{ editMode ? 'Edit task type' : 'Add task type' }}</h1>
 <p *ngIf="editMode" class="mat-body-2">
-  Changes apply to this template (after saving it) and to evaluations created from it afterwards. Existing evaluations keep the settings they were created with.
+  Changes apply to this template (after saving it) and to evaluations created from it afterwards. Existing evaluations keep the
+  settings they were created with.
 </p>
 <div mat-dialog-content>
   <form [formGroup]="form">
@@ -9,7 +10,9 @@
         <mat-label>Name</mat-label>
         <input type="text" matInput placeholder="Name" formControlName="name" />
         <mat-error *ngIf="form.get('name')?.hasError('duplicate')">A task type with this name already exists.</mat-error>
-        <mat-error *ngIf="form.get('name')?.invalid && !form.get('name')?.hasError('duplicate')">Required. Name must consist of at least three characters.</mat-error>
+        <mat-error *ngIf="form.get('name')?.invalid && !form.get('name')?.hasError('duplicate')"
+          >Required. Name must consist of at least three characters.</mat-error
+        >
       </mat-form-field>
 
       <mat-form-field style="width: 20%">
@@ -60,14 +63,39 @@
 
     <h3>Submission Filters</h3>
     <section class="checkbox-section">
-      <mat-checkbox
-        *ngFor="let type of filterTypes"
-        [value]="type.type"
-        (change)="onCheckboxChange($event, 'filters')"
-        [checked]="type.activated"
-      >
-        {{ type.type }}
-      </mat-checkbox>
+      <div *ngFor="let type of filterTypes" class="filter-entry">
+        <mat-checkbox
+          [value]="type.type"
+          (change)="onCheckboxChange($event, 'filters')"
+          [checked]="type.activated"
+          [matTooltip]="descriptionOf(type.type) ?? ''"
+          [matTooltipDisabled]="!descriptionOf(type.type)"
+        >
+          {{ type.type }}
+        </mat-checkbox>
+
+        <!-- Declared parameters of this filter. Shown once the filter is ticked. -->
+        <div class="filter-parameters" *ngIf="type.activated && parametersOf(type.type).length > 0">
+          <mat-form-field *ngFor="let parameter of parametersOf(type.type)" class="filter-parameter">
+            <mat-label>{{ placeholderOf(parameter) }}</mat-label>
+            <input
+              *ngIf="!isBoolean(parameter)"
+              [type]="isText(parameter) ? 'text' : 'number'"
+              matInput
+              [placeholder]="parameter.default"
+              [formControl]="controlFor(type.type, parameter)"
+              [matTooltip]="parameter.description"
+            />
+            <mat-select *ngIf="isBoolean(parameter)" [formControl]="controlFor(type.type, parameter)">
+              <mat-option value="">Default</mat-option>
+              <mat-option value="true">Yes</mat-option>
+              <mat-option value="false">No</mat-option>
+            </mat-select>
+            <mat-hint>{{ parameter.description }}</mat-hint>
+            <mat-error *ngIf="parameterError(type.type, parameter)">{{ parameterError(type.type, parameter) }}</mat-error>
+          </mat-form-field>
+        </div>
+      </div>
     </section>
 
     <h3>Options</h3>
@@ -83,11 +111,14 @@
     </section>
 
     <h3>
-      Parameters
+      Advanced: raw parameters
       <button mat-button aria-label="Adds a named parameter." matTooltip="Adds a named parameter." (click)="addParameter()">
         <mat-icon>add</mat-icon>
       </button>
     </h3>
+    <p class="mat-caption">
+      For parameters the declarations above do not cover. Values of an activated filter are passed on unchanged.
+    </p>
     <section>
       <mat-list>
         <mat-list-item *ngFor="let parameter of form.get('parameters')['controls']">

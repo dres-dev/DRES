@@ -5,6 +5,7 @@ import dev.dres.api.rest.types.evaluation.submission.ApiClientSubmission
 import dev.dres.api.rest.types.evaluation.submission.ApiSubmission
 import dev.dres.api.rest.types.template.ApiEvaluationTemplate
 import dev.dres.data.model.run.*
+import dev.dres.data.model.admin.UserId
 import dev.dres.data.model.run.interfaces.EvaluationId
 import dev.dres.data.model.run.interfaces.EvaluationRun
 import dev.dres.data.model.template.DbEvaluationTemplate
@@ -166,4 +167,16 @@ interface RunManager : Runnable {
      * Triggers a re-scoring of submissions. Used by Judgement validation mechanism.
      */
     fun reScore(taskId: TaskId)
+
+    /**
+     * Returns the teams the given user is a member of.
+     *
+     * Asynchronous runs keep one current task per team, so callers that need a single team (viewer state, score
+     * information) use this instead of guessing from a [RunActionContext], which carries no team.
+     *
+     * @param userId The [UserId] to resolve teams for.
+     * @return [List] of matching [dev.dres.api.rest.types.template.team.ApiTeam]
+     */
+    fun teamsOf(userId: UserId): List<dev.dres.api.rest.types.template.team.ApiTeam> =
+        this.template.teams.filter { team -> team.users.any { user -> user.id == userId } }
 }

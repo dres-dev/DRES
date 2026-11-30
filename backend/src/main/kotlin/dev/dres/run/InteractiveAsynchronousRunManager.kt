@@ -905,12 +905,12 @@ class InteractiveAsynchronousRunManager(
     }
 
     /**
-     * Applies the [DbSubmissionOption.LIMIT_CORRECT_PER_TEAM].
+     * Applies the [DbSubmissionOption] limits that end a task.
      */
     private fun registerOptionalUpdatables() {
-        /* Determine if task should be ended once submission threshold per team is reached. */
+        /* Determine if any task should be ended once a submission limit per team is used up. */
         val endOnSubmit = this.template.taskTypes.flatMap { it.submissionOptions }
-            .contains(ApiSubmissionOption.LIMIT_CORRECT_PER_TEAM) //FIXME should take into account all limits
+            .any { it in EndOnSubmitUpdatable.ENDING_OPTIONS }
         if (endOnSubmit) {
             this.updatables.add(EndOnSubmitUpdatable(this))
         }

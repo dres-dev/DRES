@@ -4,6 +4,7 @@ import dev.dres.DRES
 import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.GetRestHandler
 import dev.dres.api.rest.handler.preview.GetMediaGrantHandler
+import dev.dres.api.rest.handler.preview.MediaGrantLevel
 import dev.dres.api.rest.handler.preview.MediaGrantPayload
 import dev.dres.api.rest.handler.preview.MediaGrantRegistry
 import dev.dres.api.rest.handler.preview.MediaRequestGuard
@@ -107,7 +108,7 @@ class GetTaskHintHandler(private val store: TransientEntityStore, private val ca
     private fun RunManager.executeGatekeeper(ctx: Context, taskTemplateId: String, rac: RunActionContext) {
         when(this) {
             is InteractiveRunManager -> {
-                if (!AccessManager.canObserveRunState(ctx, this.runProperties)) {
+                if (!AccessManager.canSeeHints(ctx, this.runProperties)) {
                     throw ErrorStatusException(403, "Access denied.", ctx)
                 }
 
@@ -288,6 +289,7 @@ class GetTaskHintHandler(private val store: TransientEntityStore, private val ca
             session = session,
             evaluationId = evaluationId,
             taskTemplateId = taskTemplateId,
+            level = MediaGrantLevel.HINT,
             payload = MediaGrantPayload.Preview(path)
         )
         return GetMediaGrantHandler.grantPath(grant)

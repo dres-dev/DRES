@@ -65,7 +65,7 @@ class GetCurrentTaskHandler(private val store: TransientEntityStore) : AbstractE
     )
     override fun doGet(ctx: Context): ApiTaskTemplateInfo {
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
         val rac = ctx.runActionContext()

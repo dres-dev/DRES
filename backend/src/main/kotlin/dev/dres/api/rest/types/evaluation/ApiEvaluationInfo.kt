@@ -28,7 +28,14 @@ data class ApiEvaluationInfo(
     val teamGroups: List<ApiTeamGroupInfo>,
     val taskTemplates: List<ApiTaskTemplateInfo>,
 ) {
-    constructor(manager: RunManager): this(
+    /**
+     * Builds the info for [manager].
+     *
+     * @param manager The run to describe.
+     * @param audience The teams the caller may see, or null for all of them. Team groups keep only their visible
+     *   members, which also drops groups without any.
+     */
+    constructor(manager: RunManager, audience: Set<String>? = null): this(
         manager.id,
         manager.name,
         when(manager) {
@@ -41,9 +48,15 @@ data class ApiEvaluationInfo(
         manager.runProperties,
         manager.template.id,
         manager.template.description,
-        manager.template.teams.asSequence().map { team -> ApiTeamInfo(team) }.toList(),
+        manager.template.teams.asSequence().filter { audience == null || it.teamId in audience }
+            .map { team -> ApiTeamInfo(team) }.toList(),
         manager.template.teamGroups.mapNotNull { group ->
-            group.id?.let { id -> ApiTeamGroupInfo(id, group.name ?: id, group.aggregation, group.teams.map { it.teamId }) }
+            val members = group.teams.map { it.teamId }.filter { audience == null || it in audience }
+            if (audience != null && members.isEmpty()) {
+                null
+            } else {
+                group.id?.let { id -> ApiTeamGroupInfo(id, group.name ?: id, group.aggregation, members) }
+            }
         },
         manager.template.tasks.map { task -> ApiTaskTemplateInfo(task) }.toList()
     )

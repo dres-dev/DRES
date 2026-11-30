@@ -48,18 +48,20 @@ class CurrentTaskScoreHandler : AbstractScoreHandler(),
     override fun doGet(ctx: Context): ApiScoreOverview {
 
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
 
         val task = TeamGroupScores.currentTask(manager)
             ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
         val scores = task.scorer.scoreMap()
+        val audience = AccessManager.audienceOf(ctx, manager)
 
         return ApiScoreOverview(
             task.template.name,
             task.template.taskGroup,
-            manager.template.teams.map { team -> ApiScore(team.id!!, scores[team.id] ?: 0.0) }.toList()
+            manager.template.teams.filter { audience == null || it.id in audience }
+                .map { team -> ApiScore(team.id!!, scores[team.id] ?: 0.0) }.toList()
         )
 
 

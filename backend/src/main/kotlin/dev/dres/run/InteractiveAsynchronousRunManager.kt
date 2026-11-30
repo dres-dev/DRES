@@ -72,9 +72,14 @@ class InteractiveAsynchronousRunManager(
     override val runProperties: ApiRunProperties
         get() = ApiRunProperties(
             this.evaluation.participantCanView,
+
             false,
             this.evaluation.allowRepeatedTasks,
-            this.evaluation.limitSubmissionPreviews
+            this.evaluation.limitSubmissionPreviews,
+            this.evaluation.resultVisibility,
+            this.evaluation.hintVisibility,
+            this.evaluation.limitViewersPerUser,
+            this.evaluation.limitViewersPerTeam
         )
 
     private val teamIds = this.evaluation.template.teams.asSequence().map { it.teamId }.toList()
@@ -212,7 +217,8 @@ class InteractiveAsynchronousRunManager(
      */
     override fun updateProperties(properties: ApiRunProperties) {
         store.transactional {
-            this.evaluation.participantCanView = properties.participantCanView
+            this.evaluation.setVisibility(properties.results, properties.hints)
+            this.evaluation.setViewerLimits(properties.limitViewersPerUser, properties.limitViewersPerTeam)
             this.evaluation.allowRepeatedTasks = properties.allowRepeatedTasks
             this.evaluation.limitSubmissionPreviews = properties.limitSubmissionPreviews
         }
@@ -676,13 +682,32 @@ class InteractiveAsynchronousRunManager(
 
     override fun viewerSnapshot(): Map<ViewerInfo, ViewerStatus> = synchronized(this.viewerStateLock) {
         (this.viewers.keys + this.viewerPresences.keys).associateWith { viewer ->
-            ViewerStatus(this.viewers[viewer] ?: this.viewerPresences[viewer]?.ready ?: false, this.viewerPresences[viewer])
+            val presence = this.viewerPresences[viewer]
+            ViewerStatus(this.viewers[viewer] ?: presence?.ready ?: false, presence?.let { this.observed(it, viewer) })
         }
     }
 
-    override fun viewerPresence(): Map<ViewerInfo, ViewerPresence> = synchronized(this.viewerStateLock) { HashMap(this.viewerPresences) }
+    override fun viewerPresence(): Map<ViewerInfo, ViewerPresence> = synchronized(this.viewerStateLock) {
+        this.viewerPresences.mapValues { (viewer, presence) -> this.observed(presence, viewer) }
+    }
 
-    override fun viewerPresence(viewerInfo: ViewerInfo): ViewerPresence? = synchronized(this.viewerStateLock) { this.viewerPresences[viewerInfo] }
+    override fun viewerPresence(viewerInfo: ViewerInfo): ViewerPresence? = synchronized(this.viewerStateLock) {
+        this.viewerPresences[viewerInfo]?.let { presence -> this.observed(presence, viewerInfo) }
+    }
+
+    /** Overlays the figures that live in side maps because they arrive after the presence record was written. */
+    private fun observed(presence: ViewerPresence, viewer: ViewerInfo): ViewerPresence = presence.copy(
+        latencyMs = this.viewerLatencies[viewer],
+        limited = this.refusedViewers.contains(viewer)
+    )
+
+    override fun viewerLimited(viewerInfo: ViewerInfo, limited: Boolean) {
+        if (limited) this.refusedViewers.add(viewerInfo) else this.refusedViewers.remove(viewerInfo)
+    }
+
+    override fun viewerLatency(viewerInfo: ViewerInfo, latencyMs: Long) {
+        this.viewerLatencies[viewerInfo] = latencyMs.coerceAtLeast(0L)
+    }
 
     override fun viewerConnectionChanged(viewerInfo: ViewerInfo, connected: Boolean, lastSeen: Long) {
         val changed = synchronized(this.viewerStateLock) {
@@ -714,6 +739,12 @@ class InteractiveAsynchronousRunManager(
             (this.viewers.keys - this.viewerPresences.keys).forEach(this.viewers::remove)
         }
     }
+
+    /** Latency in milliseconds each viewer reported on its own ping. */
+    private val viewerLatencies = ConcurrentHashMap<ViewerInfo, Long>()
+
+    /** Viewers that were refused a slot by the viewer cap. */
+    private val refusedViewers = java.util.Collections.newSetFromMap(ConcurrentHashMap<ViewerInfo, Boolean>())
 
     override fun recordViewerActivity(viewerInfo: ViewerInfo, ready: Boolean, connected: Boolean) {
         val changed = synchronized(this.viewerStateLock) {

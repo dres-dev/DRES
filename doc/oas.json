@@ -533,6 +533,10 @@
         "type" : "string",
         "enum" : [ "SYNCHRONOUS", "ASYNCHRONOUS", "NON_INTERACTIVE" ]
       },
+      "ApiHintVisibility" : {
+        "type" : "string",
+        "enum" : [ "NONE", "ALL" ]
+      },
       "ApiOverrideAnswerSetVerdictDto" : {
         "type" : "object",
         "properties" : {
@@ -541,6 +545,10 @@
           }
         },
         "required" : [ "verdict" ]
+      },
+      "ApiResultVisibility" : {
+        "type" : "string",
+        "enum" : [ "NONE", "OWN", "GROUP", "ALL" ]
       },
       "ApiSubmissionBudget" : {
         "type" : "object",
@@ -785,9 +793,22 @@
             "format" : "int64",
             "type" : "integer",
             "nullable" : true
+          },
+          "readyDelay" : {
+            "format" : "int64",
+            "type" : "integer",
+            "nullable" : true
+          },
+          "latency" : {
+            "format" : "int64",
+            "type" : "integer",
+            "nullable" : true
+          },
+          "limited" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "viewersId", "username", "host", "ready", "connected" ]
+        "required" : [ "viewersId", "username", "host", "ready", "connected", "limited" ]
       },
       "ApiScore" : {
         "type" : "object",
@@ -1890,7 +1911,8 @@
         "type" : "object",
         "properties" : {
           "participantCanView" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "nullable" : true
           },
           "shuffleTasks" : {
             "type" : "boolean"
@@ -1901,9 +1923,34 @@
           "limitSubmissionPreviews" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "resultVisibility" : {
+            "$ref" : "#/components/schemas/ApiResultVisibility",
+            "nullable" : true
+          },
+          "hintVisibility" : {
+            "$ref" : "#/components/schemas/ApiHintVisibility",
+            "nullable" : true
+          },
+          "limitViewersPerUser" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limitViewersPerTeam" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "results" : {
+            "$ref" : "#/components/schemas/ApiResultVisibility"
+          },
+          "hints" : {
+            "$ref" : "#/components/schemas/ApiHintVisibility"
+          },
+          "allowsParticipantsToView" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "participantCanView", "shuffleTasks", "allowRepeatedTasks", "limitSubmissionPreviews" ]
+        "required" : [ "shuffleTasks", "allowRepeatedTasks", "limitSubmissionPreviews", "limitViewersPerUser", "limitViewersPerTeam", "results", "hints", "allowsParticipantsToView" ]
       },
       "RunManagerStatus" : {
         "type" : "string",

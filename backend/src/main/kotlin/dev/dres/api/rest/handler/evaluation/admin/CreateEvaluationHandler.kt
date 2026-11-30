@@ -104,7 +104,8 @@ class CreateEvaluationHandler(private val store: TransientEntityStore, private v
                 this.template = template.toInstance()
                 this.type = message.type.toDb()
                 this.allowRepeatedTasks = message.properties.allowRepeatedTasks
-                this.participantCanView = message.properties.participantCanView
+                this.setVisibility(message.properties.results, message.properties.hints)
+                this.setViewerLimits(message.properties.limitViewersPerUser, message.properties.limitViewersPerTeam)
                 this.shuffleTasks = message.properties.shuffleTasks
                 this.limitSubmissionPreviews = message.properties.limitSubmissionPreviews
                 initPermutation()

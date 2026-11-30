@@ -42,12 +42,14 @@ class GetSubmissionInfoHandler(private val store: TransientEntityStore): Abstrac
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
         val rac = ctx.runActionContext()
 
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
 
         val limit = manager.runProperties.limitSubmissionPreviews
         val participant = ctx.isParticipant()
+        /* A restricted result axis hides the other teams entirely, the group axis already includes own teams. */
+        val audience = AccessManager.audienceOf(ctx, manager)
 
         return this.store.transactional(true) {
             val currentTask = manager.currentTask(rac) ?: return@transactional emptyList()
@@ -55,7 +57,8 @@ class GetSubmissionInfoHandler(private val store: TransientEntityStore): Abstrac
                 ?.taskOptions?.contains(ApiTaskOption.HIDDEN_RESULTS) == true
             val ownTeams = if (blind && participant) ownTeamIds(ctx, manager) else emptySet()
             val submissions = manager.currentSubmissions(rac).map { it.toApi() }
-            val limited = if (limit > 0) limitSubmissions(submissions, limit) else submissions
+            val visible = if (audience == null) submissions else submissions.filter { it.teamId in audience }
+            val limited = if (limit > 0) limitSubmissions(visible, limit) else visible
             limited.map { submission ->
                 HiddenResultsVisibility.redactIfRequired(blind, participant, submission, ownTeams)
             }

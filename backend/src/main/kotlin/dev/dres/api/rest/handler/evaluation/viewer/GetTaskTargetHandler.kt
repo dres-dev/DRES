@@ -3,6 +3,7 @@ package dev.dres.api.rest.handler.evaluation.viewer
 import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.GetRestHandler
 import dev.dres.api.rest.handler.preview.GetMediaGrantHandler
+import dev.dres.api.rest.handler.preview.MediaGrantLevel
 import dev.dres.api.rest.handler.preview.MediaGrantPayload
 import dev.dres.api.rest.handler.preview.MediaGrantRegistry
 import dev.dres.api.rest.handler.preview.MediaRequestGuard
@@ -103,7 +104,7 @@ class GetTaskTargetHandler(private val store: TransientEntityStore, private val 
     private fun RunManager.executeGatekeeper(ctx: Context, taskTemplateId: String, rac: RunActionContext) {
         when(this) {
             is InteractiveRunManager -> {
-                if (!AccessManager.canObserveRunState(ctx, this.runProperties)) {
+                if (!AccessManager.canSeeResults(ctx, this.runProperties)) {
                     throw ErrorStatusException(403, "Access denied; you are not authorised to access the specified task target.", ctx)
                 }
                 if (!this.tasks(rac).any { it.taskTemplateId == taskTemplateId && it.status == ApiTaskStatus.ENDED }) {
@@ -226,6 +227,7 @@ class GetTaskTargetHandler(private val store: TransientEntityStore, private val 
             session = session,
             evaluationId = evaluationId,
             taskTemplateId = taskTemplateId,
+            level = MediaGrantLevel.TARGET,
             payload = payload
         )
         return GetMediaGrantHandler.grantPath(grant)

@@ -97,6 +97,7 @@ object MediaGrantRegistry {
      * @param session The session the grant is bound to.
      * @param evaluationId The evaluation the payload belongs to.
      * @param taskTemplateId The task the payload belongs to, if known.
+     * @param level What the payload is used for.
      * @param payload The [MediaGrantPayload] the grant designates.
      * @param ttlMs Lifetime in milliseconds.
      * @param budget Number of redemptions.
@@ -107,6 +108,7 @@ object MediaGrantRegistry {
         session: SessionToken,
         evaluationId: EvaluationId,
         taskTemplateId: TaskTemplateId?,
+        level: MediaGrantLevel,
         payload: MediaGrantPayload,
         ttlMs: Long = DEFAULT_TTL_MS,
         budget: Int = DEFAULT_BUDGET
@@ -127,6 +129,7 @@ object MediaGrantRegistry {
             session = session,
             evaluationId = evaluationId,
             taskTemplateId = taskTemplateId,
+            level = level,
             payload = payload,
             issuedAt = now,
             expiresAt = now + ttlMs,

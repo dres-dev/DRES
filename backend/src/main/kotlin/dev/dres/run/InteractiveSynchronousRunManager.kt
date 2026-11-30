@@ -67,9 +67,14 @@ class InteractiveSynchronousRunManager(
     override val runProperties: ApiRunProperties
         get() = ApiRunProperties(
             this.evaluation.participantCanView,
+
             false,
             this.evaluation.allowRepeatedTasks,
-            this.evaluation.limitSubmissionPreviews
+            this.evaluation.limitSubmissionPreviews,
+            this.evaluation.resultVisibility,
+            this.evaluation.hintVisibility,
+            this.evaluation.limitViewersPerUser,
+            this.evaluation.limitViewersPerTeam
         )
 
     /** [EvaluationId] of this [InteractiveSynchronousRunManager]. */
@@ -183,7 +188,8 @@ class InteractiveSynchronousRunManager(
         store.transactional {
             this.evaluation.allowRepeatedTasks = properties.allowRepeatedTasks
             this.evaluation.limitSubmissionPreviews = properties.limitSubmissionPreviews
-            this.evaluation.participantCanView = properties.participantCanView
+            this.evaluation.setVisibility(properties.results, properties.hints)
+            this.evaluation.setViewerLimits(properties.limitViewersPerUser, properties.limitViewersPerTeam)
         }
     }
 
@@ -471,10 +477,33 @@ class InteractiveSynchronousRunManager(
             val previous = this.viewerPresences[viewerInfo]
             if (previous != null && lastSeen < previous.lastSeen) return@synchronized false
             val ready = this.readyLatch.state()[viewerInfo] ?: previous?.ready ?: false
-            this.viewerPresences[viewerInfo] = ViewerPresence(viewerInfo.host, ready, connected, lastSeen)
+            this.viewerPresences[viewerInfo] = ViewerPresence(
+                host = viewerInfo.host,
+                ready = ready,
+                connected = connected,
+                lastSeen = lastSeen,
+                prepared = previous?.prepared ?: lastSeen,
+                readyDelay = previous?.readyDelay ?: if (ready) 0L else null,
+                latencyMs = previous?.latencyMs,
+                limited = previous?.limited ?: false
+            )
             previous?.connected != connected
         }
         if (changed) EventStreamProcessor.event(ViewerUpdateEvent(this.id))
+    }
+
+    override fun viewerLimited(viewerInfo: ViewerInfo, limited: Boolean) {
+        synchronized(this.viewerStateLock) {
+            val presence = this.viewerPresences[viewerInfo] ?: return
+            this.viewerPresences[viewerInfo] = presence.copy(limited = limited)
+        }
+    }
+
+    override fun viewerLatency(viewerInfo: ViewerInfo, latencyMs: Long) {
+        synchronized(this.viewerStateLock) {
+            val presence = this.viewerPresences[viewerInfo] ?: return
+            this.viewerPresences[viewerInfo] = presence.copy(latencyMs = latencyMs.coerceAtLeast(0L))
+        }
     }
 
     override fun viewerConnectionHeartbeat(viewerInfo: ViewerInfo) {
@@ -572,11 +601,13 @@ class InteractiveSynchronousRunManager(
             val ready = this.readyLatch.state()[viewerInfo]
             if (ready != true) {
                 if (ready == null) this.readyLatch.register(viewerInfo)
+                val now = System.currentTimeMillis()
                 this.viewerPresences[viewerInfo] = ViewerPresence(
                     host = viewerInfo.host,
                     ready = false,
                     connected = this.viewerPresences[viewerInfo]?.connected ?: false,
-                    lastSeen = System.currentTimeMillis()
+                    lastSeen = now,
+                    prepared = now
                 )
                 true
             } else false
@@ -601,11 +632,15 @@ class InteractiveSynchronousRunManager(
             } else {
                 this.readyLatch.register(viewerInfo) // Register previously untracked viewers.
                 this.readyLatch.setReady(viewerInfo)
+                val now = System.currentTimeMillis()
                 this.viewerPresences[viewerInfo] = ViewerPresence(
                     host = viewerInfo.host,
                     ready = true,
                     connected = previousPresence?.connected ?: false,
-                    lastSeen = System.currentTimeMillis()
+                    lastSeen = now,
+                    prepared = previousPresence?.prepared ?: now,
+                    /* Only a viewer that was actually told about the task can be late for it. */
+                    readyDelay = previousPresence?.prepared?.let { prepared -> (now - prepared).coerceAtLeast(0L) }
                 )
                 true
             }

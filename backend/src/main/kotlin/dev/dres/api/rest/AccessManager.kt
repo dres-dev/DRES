@@ -5,7 +5,9 @@ import dev.dres.api.rest.types.users.ApiRole
 import dev.dres.api.rest.types.users.ApiUser
 import dev.dres.data.model.admin.DbUser
 import dev.dres.data.model.admin.UserId
+import dev.dres.api.rest.types.evaluation.ApiResultVisibility
 import dev.dres.data.model.run.ApiRunProperties
+import dev.dres.data.model.template.team.TeamId
 import dev.dres.run.RunManager
 import dev.dres.utilities.extensions.sessionToken
 import io.javalin.security.RouteRole
@@ -83,7 +85,83 @@ object AccessManager {
         if (roles.contains(ApiRole.ADMIN)) {
             return true
         }
-        return runProperties.participantCanView || !roles.contains(ApiRole.PARTICIPANT)
+        return runProperties.allowsParticipantsToView || !roles.contains(ApiRole.PARTICIPANT)
+    }
+
+    /**
+     * Decides whether the caller may see the run's results (submissions, scores, targets) at all.
+     *
+     * @param ctx The request [Context], used for the session's roles.
+     * @param runProperties The run's viewer policy.
+     * @return True when the caller may see results.
+     */
+    fun canSeeResults(ctx: Context, runProperties: ApiRunProperties): Boolean =
+        canSeeResults(ctx.sessionToken(), runProperties)
+
+    /** The same decision as [canSeeResults] for a bare session. */
+    fun canSeeResults(session: SessionToken?, runProperties: ApiRunProperties): Boolean =
+        maySee(session, runProperties) { it.results.visible }
+
+    /**
+     * Decides whether the caller may see the run's queries (hints and the media behind them).
+     *
+     * @param ctx The request [Context], used for the session's roles.
+     * @param runProperties The run's viewer policy.
+     * @return True when the caller may see queries.
+     */
+    fun canSeeHints(ctx: Context, runProperties: ApiRunProperties): Boolean =
+        canSeeHints(ctx.sessionToken(), runProperties)
+
+    /** The same decision as [canSeeHints] for a bare session. */
+    fun canSeeHints(session: SessionToken?, runProperties: ApiRunProperties): Boolean =
+        maySee(session, runProperties) { it.hints.visible }
+
+    /**
+     * Applies [axis] to the roles of [ctx]: admins always may, everybody else if the axis is open for participants.
+     *
+     * The axes are about the participant relation to the run; judges and viewers observe it by role and are not
+     * restricted by it, which is why the check is only scoped to participants.
+     */
+    private fun maySee(session: SessionToken?, runProperties: ApiRunProperties, axis: (ApiRunProperties) -> Boolean): Boolean {
+        val roles = this.rolesOfSession(session)
+        if (roles.contains(ApiRole.ADMIN) || !roles.contains(ApiRole.PARTICIPANT)) {
+            return true
+        }
+        return axis(runProperties)
+    }
+
+    /**
+     * The teams whose data a participant view may contain.
+     *
+     * [ApiResultVisibility.NONE] yields an empty set for participants, [OWN] the caller's own team, [GROUP] that team
+     * plus every team sharing at least one team group with it, and [ALL] (as well as every non-participant) yields
+     * null, meaning "no restriction". Callers intersect their rows with this.
+     *
+     * A participant without a team, and a [ApiResultVisibility.GROUP] participant whose teams are in no group, fall back
+     * to the own team, so GROUP never widens on its own.
+     *
+     * @param ctx The request [Context], used for the session's roles and user.
+     * @param manager The run whose audience is requested.
+     * @return The permitted [TeamId]s, or null when unrestricted.
+     */
+    fun audienceOf(ctx: Context, manager: RunManager): Set<TeamId>? {
+        val roles = this.rolesOfSession(ctx.sessionToken())
+        if (roles.contains(ApiRole.ADMIN) || !roles.contains(ApiRole.PARTICIPANT)) {
+            return null
+        }
+        val own = ctx.sessionToken()?.let { this.userIdForSession(it) }
+            ?.let { userId -> manager.teamsOf(userId).map { it.teamId } }
+            ?: emptyList()
+        return when (manager.runProperties.results) {
+            ApiResultVisibility.NONE -> emptySet()
+            ApiResultVisibility.OWN -> own.toSet()
+            ApiResultVisibility.GROUP -> {
+                val groups = manager.template.teamGroups.filter { group -> group.teams.any { it.teamId in own } }
+                val shared = groups.flatMap { group -> group.teams.map { it.teamId } }
+                (own + shared).toSet()
+            }
+            ApiResultVisibility.ALL -> null
+        }
     }
 
     /** An internal [ConcurrentHashMap] that maps [SessionToken]s to [ApiRole]s. */

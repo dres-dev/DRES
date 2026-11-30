@@ -31,6 +31,8 @@ class MediaGrant(
     val evaluationId: EvaluationId,
     /** The task this grant belongs to, if known. */
     val taskTemplateId: TaskTemplateId?,
+    /** What the payload is used for; decides which visibility axis must be open when it is redeemed. */
+    val level: MediaGrantLevel,
     /** The payload this grant designates. */
     val payload: MediaGrantPayload,
     /** Creation time in milliseconds. */
@@ -60,7 +62,22 @@ class MediaGrant(
         ((this.expiresAt - now) / 1000L).coerceAtLeast(0L)
 
     override fun toString(): String =
-        "MediaGrant(id=$id, evaluation=$evaluationId, task=$taskTemplateId, payload=$payload, budget=$remainingBudget)"
+        "MediaGrant(id=$id, evaluation=$evaluationId, task=$taskTemplateId, level=$level, payload=$payload, budget=$remainingBudget)"
+}
+
+/**
+ * What a [MediaGrant] was minted for, which decides the gate applied at redemption.
+ *
+ * Hints carry queries; targets carry results. A run may hide one while showing the other, so the level
+ * has to travel with the grant instead of being inferred from the endpoint.
+ */
+enum class MediaGrantLevel {
+
+    /** Hint media: released by the participant hint visibility. */
+    HINT,
+
+    /** Target media: released by the participant result visibility. */
+    TARGET
 }
 
 /**

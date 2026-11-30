@@ -1,5 +1,6 @@
 package dres.api.rest.handler.preview
 
+import dev.dres.api.rest.handler.preview.MediaGrantLevel
 import dev.dres.api.rest.handler.preview.MediaGrantPayload
 import dev.dres.api.rest.handler.preview.MediaGrantRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,6 +35,7 @@ class MediaGrantRegistryTest {
         session = session,
         evaluationId = this.evaluationId,
         taskTemplateId = task,
+        level = MediaGrantLevel.HINT,
         payload = payload,
         ttlMs = ttlMs,
         budget = budget

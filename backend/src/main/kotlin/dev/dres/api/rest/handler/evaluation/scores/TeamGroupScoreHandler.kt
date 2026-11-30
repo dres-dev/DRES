@@ -38,11 +38,11 @@ class TeamGroupScoreHandler : AbstractScoreHandler(), GetRestHandler<List<ApiTea
     )
     override fun doGet(ctx: Context): List<ApiTeamGroupValue> {
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
         val task = TeamGroupScores.currentTask(manager)
             ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
-        return TeamGroupScores.refresh(manager, task)
+        return TeamGroupScores.refresh(manager, task, AccessManager.audienceOf(ctx, manager))
     }
 }

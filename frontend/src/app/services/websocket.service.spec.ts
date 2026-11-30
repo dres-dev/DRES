@@ -4,6 +4,7 @@ import { AppConfig } from '../app.config';
 import { ClientMessageType } from '../model/ws/client-message-type.enum';
 import { ServerMessageType } from '../model/ws/server-message-type.enum';
 import { IWsServerMessage } from '../model/ws/ws-server-message.interface';
+import { IWsClientMessage } from '../model/ws/ws-client-message.interface';
 
 // ── Minimal WebSocket mock ────────────────────────────────────────────────────
 
@@ -68,6 +69,11 @@ class MockWebSocket {
 
   sentTypes(): string[] {
     return this.sentMessages.map((s) => JSON.parse(s).type);
+  }
+
+  /** Test helper — the parsed frames that were sent. */
+  sent(): IWsClientMessage[] {
+    return this.sentMessages.map((s) => JSON.parse(s) as IWsClientMessage);
   }
 }
 
@@ -317,6 +323,34 @@ describe('WebSocketService', () => {
       const pings = MockWebSocket.instance!.sentTypes().filter((t) => ClientMessageType.ClientMessageTypeEnum.PING === t);
       expect(pings.length).toBe(before + 1);
     }));
+
+    it('reports the round trip of the last ping as an acknowledged latency', fakeAsync(() => {
+      service.connect('eval-1');
+      MockWebSocket.instance!.simulateOpen();
+
+      tick(PING_INTERVAL);
+      tick(120);
+      MockWebSocket.instance!.simulateMessage(serverMsg(ServerMessageType.ServerMessageTypeEnum.PING));
+
+      const acknowledgement = MockWebSocket.instance!.sent().find(
+        (m) => m.type === ClientMessageType.ClientMessageTypeEnum.ACK
+      );
+      expect(acknowledgement).toBeDefined();
+      /* Tick based, so the round trip is exactly the time between the two ticks. */
+      expect(acknowledgement!.latencyMs).toBe(120);
+    }));
+
+    it('does not acknowledge a ping that was never sent', () => {
+      service.connect('eval-1');
+      MockWebSocket.instance!.simulateOpen();
+
+      MockWebSocket.instance!.simulateMessage(serverMsg(ServerMessageType.ServerMessageTypeEnum.PING));
+
+      const acknowledgements = MockWebSocket.instance!.sent().filter(
+        (m) => m.type === ClientMessageType.ClientMessageTypeEnum.ACK
+      );
+      expect(acknowledgements.length).toBe(1);
+    });
   });
 
   // ── status$: liveness ──────────────────────────────────────────────────────

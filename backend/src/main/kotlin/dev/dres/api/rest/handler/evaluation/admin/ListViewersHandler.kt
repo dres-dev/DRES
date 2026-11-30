@@ -53,7 +53,10 @@ class ListViewersHandler : AbstractEvaluationAdminHandler(), GetRestHandler<List
                 viewer.host,
                 status.ready,
                 live?.connected ?: false,
-                live?.lastSeen
+                live?.lastSeen,
+                live?.readyDelay,
+                live?.latencyMs,
+                live?.limited ?: false
             )
         }
 

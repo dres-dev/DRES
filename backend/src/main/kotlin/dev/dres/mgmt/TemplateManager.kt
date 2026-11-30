@@ -92,6 +92,34 @@ object TemplateManager {
         }
     }
 
+    /**
+     * Rejects a participant that appears in more than one team of the template, or twice in the same team.
+     *
+     * Nothing used to prevent this: every team was reconciled on its own, so two teams could hold the same
+     * user. Callers that need "the" team of a participant resolve it with `firstOrNull()`, which then
+     * depended on team order. The check runs on the payload, before any team is written.
+     *
+     * @param teams The teams of the submitted template.
+     * @throws IllegalArgumentException if a participant is a member of more than one team.
+     */
+    private fun validateTeamMembership(teams: List<ApiTeam>) {
+        val teamOfUser = HashMap<String, String>()
+        for (team in teams) {
+            val teamName = team.name ?: continue
+            for (user in team.users) {
+                val userId = user.id ?: continue
+                val userName = user.username ?: userId
+                val previous = teamOfUser.putIfAbsent(userId, teamName)
+                if (previous == teamName) {
+                    throw IllegalArgumentException("User $userName appears twice in team '$teamName'.")
+                }
+                if (previous != null) {
+                    throw IllegalArgumentException("User $userName is already a member of team '$previous' and cannot also be a member of team '$teamName'.")
+                }
+            }
+        }
+    }
+
     private fun getDbTemplate(templateId: TemplateId): DbEvaluationTemplate? = this.store.transactional(true) {
         DbEvaluationTemplate.query((DbEvaluationTemplate::id) eq templateId).firstOrNull()
     }
@@ -286,6 +314,7 @@ object TemplateManager {
 
 
         /* Update team information. */
+        validateTeamMembership(apiEvaluationTemplate.teams)
         val teamIds = apiEvaluationTemplate.teams.map { it.id }.toTypedArray()
         dbEvaluationTemplate.teams.removeAll(
             DbTeam.query(

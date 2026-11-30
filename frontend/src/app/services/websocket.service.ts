@@ -96,6 +96,9 @@ export class WebSocketService implements OnDestroy {
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private livenessTimeout: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
+
+  /** When the last ping went out, or null while none is outstanding; the basis of the reported latency. */
+  private lastPingAt: number | null = null;
   private currentEvaluationId: string | null = null;
   private statusState: WebSocketConnectionState = 'idle';
   /** Current adaptive polling cadence; moved by {@link reportPollResult} between state changes. */
@@ -250,6 +253,10 @@ export class WebSocketService implements OnDestroy {
       } catch {
         console.warn('[WebSocketService] Could not parse message:', event.data);
         return;
+      }
+      /* A ping reply is the only frame that measures the round trip, so the acknowledgement carries the figure. */
+      if (message.type === ServerMessageType.ServerMessageTypeEnum.PING) {
+        this.acknowledge();
       }
       /* An explicit refusal is not an event to distribute: it ends this session's usefulness. */
       if (message.type === ServerMessageType.ServerMessageTypeEnum.ERROR) {
@@ -425,11 +432,31 @@ export class WebSocketService implements OnDestroy {
 
   private sendPing(): void {
     if (this.currentEvaluationId) {
+      this.lastPingAt = Date.now();
       this.send({
         evaluationId: this.currentEvaluationId,
         type: ClientMessageType.ClientMessageTypeEnum.PING,
       });
     }
+  }
+
+  /**
+   * Reports the round trip of the last ping to the server.
+   *
+   * The client measures it because only it sees both ends; the server side would time a different leg. The figure ends
+   * up in the organiser's viewer list, where it tells a slow viewer from a stuck one.
+   */
+  private acknowledge(): void {
+    const sent = this.lastPingAt;
+    if (!this.currentEvaluationId || sent === null) {
+      return;
+    }
+    this.lastPingAt = null;
+    this.send({
+      evaluationId: this.currentEvaluationId,
+      type: ClientMessageType.ClientMessageTypeEnum.ACK,
+      latencyMs: Math.max(0, Date.now() - sent),
+    });
   }
 
   private setStatus(state: WebSocketConnectionState, options: { resync?: boolean } = {}): void {

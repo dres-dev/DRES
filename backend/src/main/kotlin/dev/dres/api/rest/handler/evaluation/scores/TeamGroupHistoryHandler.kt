@@ -41,12 +41,12 @@ class TeamGroupHistoryHandler : AbstractScoreHandler(), GetRestHandler<ApiTeamGr
         val group = ctx.pathParamMap()["group"]
             ?: throw ErrorStatusException(400, "Parameter 'group' is missing.", ctx)
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
         val task = TeamGroupScores.currentTask(manager)
             ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
-        return TeamGroupScores.history(manager, task, group)
+        return TeamGroupScores.history(manager, task, group, AccessManager.audienceOf(ctx, manager))
             ?: throw ErrorStatusException(404, "Evaluation ${ctx.evaluationId()} has no team group '$group'.", ctx)
     }
 }

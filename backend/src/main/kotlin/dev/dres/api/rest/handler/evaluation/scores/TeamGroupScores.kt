@@ -71,10 +71,13 @@ internal object TeamGroupScores {
      *
      * @param manager The [RunManager] the [TaskRun] belongs to.
      * @param task The [TaskRun] to refresh.
-     * @return List of [ApiTeamGroupValue], one per group of the run's template
+     * @param audience The teams the caller may see, or null for all of them.
+     * @return List of [ApiTeamGroupValue], one per group of the run's template that has a visible team
      */
-    fun refresh(manager: RunManager, task: TaskRun): List<ApiTeamGroupValue> {
-        val teamScores = this.scores(manager, task)
+    fun refresh(manager: RunManager, task: TaskRun, audience: Set<TeamId>? = null): List<ApiTeamGroupValue> {
+        val allScores = this.scores(manager, task)
+        /* A restricted audience must not contribute to the value, so it is applied before aggregating. */
+        val teamScores = if (audience == null) allScores else allScores.filterKeys { it in audience }
         val changed = task.updateTeamAggregation(teamScores)
         val groups = manager.template.teamGroups
         changed.forEach { groupId ->
@@ -90,9 +93,10 @@ internal object TeamGroupScores {
                 name = group.name ?: id,
                 aggregation = aggregation,
                 value = task.teamGroupAggregators[id]?.lastValue ?: 0.0,
-                teams = group.teams.map { ApiScore(it.teamId, teamScores[it.teamId] ?: 0.0) }
+                teams = group.teams.filter { audience == null || it.teamId in audience }
+                    .map { ApiScore(it.teamId, teamScores[it.teamId] ?: 0.0) }
             )
-        }
+        }.filter { audience == null || it.teams.isNotEmpty() }
     }
 
     /**
@@ -101,10 +105,11 @@ internal object TeamGroupScores {
      * @param manager The [RunManager] the [TaskRun] belongs to.
      * @param task The [TaskRun] to read the history of.
      * @param name The name of the team group.
+     * @param audience The teams the caller may see, or null for all of them.
      * @return [ApiTeamGroupHistory] or null if the run has no group with that name
      */
-    fun history(manager: RunManager, task: TaskRun, name: String): ApiTeamGroupHistory? {
-        this.refresh(manager, task)
+    fun history(manager: RunManager, task: TaskRun, name: String, audience: Set<TeamId>? = null): ApiTeamGroupHistory? {
+        this.refresh(manager, task, audience)
         val group = manager.template.teamGroups.find { it.name == name } ?: return null
         val id = group.id ?: return null
         val aggregator = task.teamGroupAggregators[id] ?: return null

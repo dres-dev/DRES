@@ -54,7 +54,7 @@ class GetSubmissionAfterInfoHandler(private val store: TransientEntityStore) : A
         )
 
         val rac = ctx.runActionContext()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
 
@@ -66,9 +66,11 @@ class GetSubmissionAfterInfoHandler(private val store: TransientEntityStore) : A
                 ApiTaskOption.HIDDEN_RESULTS
             ) == true
         val ownTeams = if (blind && ctx.isParticipant()) ownTeamIds(ctx, manager) else emptySet()
+        val audience = AccessManager.audienceOf(ctx, manager)
         return this.store.transactional(true) {
             manager.currentSubmissions(rac).asSequence()
                 .filter { it.timestamp >= timestamp }
+                .filter { audience == null || it.team.teamId in audience }
                 .map { it.toApi() }
                 .map { submission ->
                     HiddenResultsVisibility.redactIfRequired(blind, ctx.isParticipant(), submission, ownTeams)

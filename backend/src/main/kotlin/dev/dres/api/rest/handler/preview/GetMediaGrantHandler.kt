@@ -1,5 +1,7 @@
 package dev.dres.api.rest.handler.preview
 
+import dev.dres.api.rest.AccessManager
+import dev.dres.run.RunExecutor
 import dev.dres.DRES
 import dev.dres.api.rest.RestApi
 import dev.dres.api.rest.handler.AccessManagedRestHandler
@@ -71,6 +73,23 @@ class GetMediaGrantHandler(private val store: TransientEntityStore, private val 
         methods = [HttpMethod.GET]
     )
     /**
+     * Checks the grant's level against the run's current policy.
+     *
+     * The level is read again on every redemption rather than captured at mint time, so tightening a run's
+     * visibility also closes grants that were handed out before the change.
+     */
+    private fun enforceLevel(grant: MediaGrant, ctx: Context) {
+        val manager = RunExecutor.managerForId(grant.evaluationId) ?: return
+        val permitted = when (grant.level) {
+            MediaGrantLevel.HINT -> AccessManager.canSeeHints(ctx, manager.runProperties)
+            MediaGrantLevel.TARGET -> AccessManager.canSeeResults(ctx, manager.runProperties)
+        }
+        if (!permitted) {
+            throw ErrorStatusException(403, "This media is not visible for the current run settings.", ctx)
+        }
+    }
+
+    /**
      * Serves the granted payload.
      *
      * Overridden instead of using the default [GetRestHandler.get] body because that body would hand the
@@ -89,6 +108,8 @@ class GetMediaGrantHandler(private val store: TransientEntityStore, private val 
 
             val grant = MediaGrantRegistry.redeem(grantId, session)
                 ?: throw ErrorStatusException(410, "Media grant is invalid, expired, or does not belong to this session.", ctx)
+
+            this.enforceLevel(grant, ctx)
 
             val path = this.resolve(grant.payload, ctx)
 

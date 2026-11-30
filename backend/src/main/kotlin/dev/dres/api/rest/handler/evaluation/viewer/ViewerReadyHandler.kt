@@ -50,7 +50,7 @@ class ViewerReadyHandler : AbstractEvaluationViewerHandler(), GetRestHandler<Suc
             )
             val rac = ctx.runActionContext()
             val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-            if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+            if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
                 throw ErrorStatusException(403, "Access denied.", ctx)
             }
 

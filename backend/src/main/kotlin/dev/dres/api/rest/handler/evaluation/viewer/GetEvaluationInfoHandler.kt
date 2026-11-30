@@ -37,9 +37,9 @@ class GetEvaluationInfoHandler : AbstractEvaluationViewerHandler(), GetRestHandl
     )
     override fun doGet(ctx: Context): ApiEvaluationInfo {
         val manager = ctx.eligibleManagerForId<RunManager>()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
-        return ApiEvaluationInfo(manager)
+        return ApiEvaluationInfo(manager, AccessManager.audienceOf(ctx, manager))
     }
 }

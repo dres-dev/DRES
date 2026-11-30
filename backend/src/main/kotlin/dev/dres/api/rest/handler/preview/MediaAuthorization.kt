@@ -103,8 +103,11 @@ object MediaAuthorization {
     }
 
     /**
-     * Returns the runs through which [session] may reach media, already filtered by its roles and by
-     * `participantCanView`. Only [RunManagerStatus.ACTIVE] runs are considered.
+     * Returns the runs through which [session] may reach media, already filtered by its roles and by the
+     * participant hint visibility. Only [RunManagerStatus.ACTIVE] runs are considered.
+     *
+     * Raw media carries queries, not results, so the hint axis decides here; without that, a run that hides its results
+     * from participants would still hand them the video that contains their answers.
      *
      * @param session The session to resolve.
      * @return List of eligible [InteractiveRunManager]s, possibly empty.
@@ -125,8 +128,8 @@ object MediaAuthorization {
             when {
                 /* A judge counts as a viewer. */
                 isJudge || isViewer -> true
-                /* A participant counts as a viewer only when the run allows participants to view. */
-                isParticipant -> run.runProperties.participantCanView
+                /* A participant counts as a viewer only when the run lets participants see its queries. */
+                isParticipant -> run.runProperties.hints.visible
                 else -> false
             }
         }

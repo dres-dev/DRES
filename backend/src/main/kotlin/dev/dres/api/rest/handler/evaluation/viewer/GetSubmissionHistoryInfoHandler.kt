@@ -41,10 +41,11 @@ class GetSubmissionHistoryInfoHandler(private val store: TransientEntityStore): 
     override fun doGet(ctx: Context): List<ApiSubmission> {
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
         val rac = ctx.runActionContext()
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
         val taskId = ctx.pathParamMap()["taskId"] ?: throw ErrorStatusException(404, "Missing task id", ctx)
+        val audience: Set<String>? = AccessManager.audienceOf(ctx, manager)
         val task = manager.currentTask(rac)
         return if (task?.template?.id == taskId && task.isRunning) {
             val hidden = manager.template.taskTypes.find { it.name == task.template.taskType }?.taskOptions?.contains(
@@ -52,7 +53,9 @@ class GetSubmissionHistoryInfoHandler(private val store: TransientEntityStore): 
             ) == true
             val ownTeams = if (hidden && ctx.isParticipant()) ownTeamIds(ctx, manager) else emptySet()
             this.store.transactional(true) {
-                manager.currentSubmissions(rac).map { submission ->
+                manager.currentSubmissions(rac)
+                    .filter { audience == null || it.team.teamId in audience }
+                    .map { submission ->
                     HiddenResultsVisibility.redactIfRequired(
                         hidden,
                         ctx.isParticipant(),
@@ -63,14 +66,17 @@ class GetSubmissionHistoryInfoHandler(private val store: TransientEntityStore): 
             }
         } else {
             this.store.transactional(true) {
-                manager.taskForId(rac, taskId)?.getDbSubmissions()?.toList()?.map { submission ->
-                    HiddenResultsVisibility.redactIfRequired(
-                        false,
-                        ctx.isParticipant(),
-                        submission.toApi(),
-                        emptySet()
-                    )
-                } ?: throw ErrorStatusException(404, "Task $taskId was not found.", ctx)
+                manager.taskForId(rac, taskId)?.getDbSubmissions()?.asSequence()
+                    ?.filter { audience == null || it.team.teamId in audience }
+                    ?.map { submission ->
+                        HiddenResultsVisibility.redactIfRequired(
+                            false,
+                            ctx.isParticipant(),
+                            submission.toApi(),
+                            emptySet()
+                        )
+                    }?.toList()
+                ?: throw ErrorStatusException(404, "Task $taskId was not found.", ctx)
             }
         }
     }

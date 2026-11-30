@@ -27,9 +27,14 @@ class NonInteractiveRunManager(
     override val runProperties: ApiRunProperties
         get() = ApiRunProperties(
             this.evaluation.participantCanView,
+
             false,
             this.evaluation.allowRepeatedTasks,
-            this.evaluation.limitSubmissionPreviews
+            this.evaluation.limitSubmissionPreviews,
+            this.evaluation.resultVisibility,
+            this.evaluation.hintVisibility,
+            this.evaluation.limitViewersPerUser,
+            this.evaluation.limitViewersPerTeam
         )
 
     /** A lock for state changes to this [InteractiveSynchronousRunManager]. */
@@ -92,7 +97,8 @@ class NonInteractiveRunManager(
 
     override fun updateProperties(properties: ApiRunProperties) {
         store.transactional {
-            this.evaluation.participantCanView = properties.participantCanView
+            this.evaluation.setVisibility(properties.results, properties.hints)
+            this.evaluation.setViewerLimits(properties.limitViewersPerUser, properties.limitViewersPerTeam)
             this.evaluation.allowRepeatedTasks = properties.allowRepeatedTasks
             this.evaluation.limitSubmissionPreviews = properties.limitSubmissionPreviews
         }
@@ -113,6 +119,10 @@ class NonInteractiveRunManager(
     override fun viewerConnectionChanged(viewerInfo: ViewerInfo, connected: Boolean, lastSeen: Long) {}
 
     override fun viewerConnectionHeartbeat(viewerInfo: ViewerInfo) {}
+
+    override fun viewerLatency(viewerInfo: ViewerInfo, latencyMs: Long) {}
+
+    override fun viewerLimited(viewerInfo: ViewerInfo, limited: Boolean) {}
 
     override fun cleanupViewerPresence(offlineBefore: Long) {}
 

@@ -152,6 +152,12 @@ interface RunManager : Runnable {
     /** Refreshes last-seen time without publishing an admin viewer-list update. */
     fun viewerConnectionHeartbeat(viewerInfo: ViewerInfo)
 
+    /** Records the latency in milliseconds a viewer reported on its own ping, for the admin viewer list. */
+    fun viewerLatency(viewerInfo: ViewerInfo, latencyMs: Long)
+
+    /** Marks whether a viewer is currently refused a slot by the viewer cap, for the admin viewer list. */
+    fun viewerLimited(viewerInfo: ViewerInfo, limited: Boolean)
+
     /** Removes offline viewer records older than the supplied timestamp. */
     fun cleanupViewerPresence(offlineBefore: Long)
 

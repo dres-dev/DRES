@@ -1,5 +1,6 @@
 package dev.dres.run
 
+import dev.dres.api.rest.types.users.ApiRole
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.preview.MediaGrantRegistry
@@ -258,17 +259,28 @@ object RunExecutor : StreamEventHandler {
                     return@read
                 }
                 when (message.type) {
-                    ClientMessageType.ACK -> {}
+                    ClientMessageType.ACK -> {
+                        /* The acknowledged message and the measured latency feed the admin overview. */
+                        val viewer = this.socketViewers[ctx.sessionId()]?.get(message.evaluationId)
+                        if (viewer != null) {
+                            message.latencyMs?.let { latency -> manager.viewerLatency(viewer, latency) }
+                        }
+                    }
                     ClientMessageType.REGISTER -> {
-                        if (AccessManager.canViewEvaluation(ctx.sessionToken(), manager)) {
+                        if (AccessManager.canViewEvaluation(ctx.sessionToken(), manager) && AccessManager.canObserveRunState(ctx.sessionToken(), manager.runProperties)) {
                             val viewer = this.viewerOf(ctx)
                             if (viewer != null) {
                                 val registration = synchronized(this.viewerSocketLock) {
                                     this.observingClients[message.evaluationId]?.add(ctx.sessionId())
-                                    this.registerSocketViewer(ctx.sessionId(), message.evaluationId, viewer)
+                                    this.registerSocketViewer(ctx.sessionId(), message.evaluationId, viewer, manager)
                                 }
                                 registration.disconnected?.let { this.managerForId(it.evaluationId)?.viewerConnectionChanged(it.viewer, false) }
-                                if (registration.registered) manager.viewerConnectionChanged(viewer, true)
+                                if (registration.registered) {
+                                    manager.viewerConnectionChanged(viewer, true)
+                                }
+                                registration.rejection?.let { reason ->
+                                    this.sendError(ctx, message.evaluationId, "This connection cannot observe the evaluation: $reason.")
+                                }
                             } else {
                                 this.sendError(ctx, message.evaluationId, "The session of this connection could not be resolved, so it cannot observe the evaluation.")
                             }
@@ -297,12 +309,16 @@ object RunExecutor : StreamEventHandler {
                         synchronized(this.viewerSocketLock) {
                             var viewer = this.socketViewers[ctx.sessionId()]?.get(message.evaluationId)
                             if (viewer == null) {
-                                if (AccessManager.canViewEvaluation(ctx.sessionToken(), manager)) {
+                                if (AccessManager.canViewEvaluation(ctx.sessionToken(), manager) && AccessManager.canObserveRunState(ctx.sessionToken(), manager.runProperties)) {
                                     viewer = this.viewerOf(ctx)
                                     if (viewer != null) {
                                         this.observingClients[message.evaluationId]?.add(ctx.sessionId())
-                                        val registration = this.registerSocketViewer(ctx.sessionId(), message.evaluationId, viewer)
+                                        val registration = this.registerSocketViewer(ctx.sessionId(), message.evaluationId, viewer, manager)
                                         registeredNow = registration.registered
+                                        if (!registration.registered) {
+                                            /* Not refused for good: the client keeps pinging and is answered once a slot frees up. */
+                                            unresolved = registration.rejection?.let { reason -> "This connection cannot observe the evaluation: $reason." }
+                                        }
                                     } else {
                                         unresolved = "The session of this connection could not be resolved, so it cannot observe the evaluation."
                                     }
@@ -404,16 +420,42 @@ object RunExecutor : StreamEventHandler {
         /** True when the viewer was newly associated with this socket and must be marked connected. */
         val registered: Boolean,
         /** A previous association of this socket that has to be marked disconnected. */
-        val disconnected: DisconnectedViewer?
+        val disconnected: DisconnectedViewer?,
+        /** Why the registration was refused, or null when it succeeded. */
+        val rejection: String? = null
     )
 
-    private fun registerSocketViewer(sessionId: String, evaluationId: EvaluationId, viewer: ViewerInfo): SocketRegistration {
+    /**
+     * Registers [sessionId] as a viewer of [evaluationId].
+     *
+     * Participants are capped per user and per team, so one participant cannot open arbitrarily many viewer sessions.
+     * The cap is only applied to a socket that is not yet registered for this evaluation, which is what lets a
+     * reconnect of an existing viewer through a fresh socket pass even at the limit. Admins and judges are exempt.
+     *
+     * @param sessionId The WebSocket session.
+     * @param evaluationId The observed evaluation.
+     * @param viewer The resolved viewer identity.
+     * @param manager The run, for the team of the viewer and the configured caps.
+     * @return The outcome, including a rejection reason when the cap refused the viewer.
+     */
+    private fun registerSocketViewer(
+        sessionId: String,
+        evaluationId: EvaluationId,
+        viewer: ViewerInfo,
+        manager: RunManager
+    ): SocketRegistration {
         val existing = this.socketViewers[sessionId]?.get(evaluationId)
         if (existing == viewer) {
             this.lastViewerPing.computeIfAbsent(sessionId) { ConcurrentHashMap() }[evaluationId] = System.currentTimeMillis()
             return SocketRegistration(false, null)
         }
+        this.viewerCapRejection(sessionId, evaluationId, viewer, manager)?.let { reason ->
+            logger.info("Refused viewer {} for evaluation {}: {}", viewer.sessionToken, evaluationId, reason)
+            manager.viewerLimited(viewer, true)
+            return SocketRegistration(false, null, reason)
+        }
         val disconnected = this.unregisterSocketViewer(sessionId, evaluationId)
+        manager.viewerLimited(viewer, false)
         this.socketViewers.computeIfAbsent(sessionId) { ConcurrentHashMap() }[evaluationId] = viewer
         this.lastViewerPing.computeIfAbsent(sessionId) { ConcurrentHashMap() }[evaluationId] = System.currentTimeMillis()
         val sockets = this.viewerSockets.computeIfAbsent(evaluationId) { ConcurrentHashMap() }
@@ -421,6 +463,56 @@ object RunExecutor : StreamEventHandler {
         sockets.add(sessionId)
         return SocketRegistration(true, disconnected)
     }
+
+    /**
+     * Applies the per-user and per-team viewer caps, returning the reason of a refusal or null.
+     *
+     * @param sessionId The WebSocket session asking for a slot.
+     * @param evaluationId The observed evaluation.
+     * @param viewer The resolved viewer identity.
+     * @param manager The run, providing the caps and the viewer's team.
+     * @return The refusal reason, or null when a slot is free.
+     */
+    private fun viewerCapRejection(
+        sessionId: String,
+        evaluationId: EvaluationId,
+        viewer: ViewerInfo,
+        manager: RunManager
+    ): String? {
+        val roles = AccessManager.rolesOfSession(viewer.sessionToken)
+        if (roles.contains(ApiRole.ADMIN) || roles.contains(ApiRole.JUDGE)) {
+            return null
+        }
+        val userId = AccessManager.userIdForSession(viewer.sessionToken) ?: return null
+        val properties = manager.runProperties
+        /* Other live sockets of the same user (and of the viewer's teams) on this evaluation. */
+        val others = this.liveSessions(evaluationId).filter { it != sessionId }
+        if (properties.limitViewersPerUser in 1..Int.MAX_VALUE) {
+            val used = others.count { session ->
+                this.socketViewers[session]?.get(evaluationId)?.sessionToken?.let(AccessManager::userIdForSession) == userId
+            }
+            if (used >= properties.limitViewersPerUser) {
+                return "the limit of ${properties.limitViewersPerUser} viewer(s) per user is used up"
+            }
+        }
+        if (properties.limitViewersPerTeam in 1..Int.MAX_VALUE) {
+            val teams = manager.teamsOf(userId).map { it.teamId }.toSet()
+            if (teams.isNotEmpty()) {
+                val peers = manager.template.teams.filter { it.teamId in teams }.flatMap { it.users }.mapNotNull { it.id }.toSet()
+                val used = others.count { session ->
+                    this.socketViewers[session]?.get(evaluationId)?.sessionToken?.let(AccessManager::userIdForSession) in peers
+                }
+                if (used >= properties.limitViewersPerTeam) {
+                    return "the limit of ${properties.limitViewersPerTeam} viewer(s) per team is used up"
+                }
+            }
+        }
+        return null
+    }
+
+    /** Sessions that currently hold a live socket for [evaluationId]. */
+    private fun liveSessions(evaluationId: EvaluationId): List<String> =
+        this.socketViewers.entries.filter { (_, byEvaluation) -> byEvaluation.containsKey(evaluationId) }.map { it.key }
 
     private fun unregisterSocketViewer(sessionId: String, evaluationId: EvaluationId): DisconnectedViewer? {
         this.lastViewerPing[sessionId]?.remove(evaluationId)

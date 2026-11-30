@@ -42,7 +42,7 @@ class GetEvaluationStateHandler : AbstractEvaluationViewerHandler(), GetRestHand
         if (manager.status == RunManagerStatus.TERMINATED) {
             throw ErrorStatusException(404, "Evaluation has ended.", ctx)
         }
-        if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
         val rac = ctx.runActionContext()

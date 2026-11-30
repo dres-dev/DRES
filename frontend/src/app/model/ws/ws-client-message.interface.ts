@@ -8,4 +8,10 @@ import { IWsMessage } from './ws-message.interface';
 export interface IWsClientMessage extends IWsMessage {
   evaluationId: string;
   type: ClientMessageTypeEnum;
+  /**
+   * Latency in milliseconds the client measured on its own ping, sent with the acknowledgement.
+   *
+   * Only the client sees both ends of its ping, so only it can measure it; the figure feeds the organiser's viewer list.
+   */
+  latencyMs?: number | null;
 }

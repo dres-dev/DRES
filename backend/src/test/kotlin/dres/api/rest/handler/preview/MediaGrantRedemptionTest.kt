@@ -2,6 +2,7 @@ package dres.api.rest.handler.preview
 
 import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.preview.GetMediaGrantHandler
+import dev.dres.api.rest.handler.preview.MediaGrantLevel
 import dev.dres.api.rest.handler.preview.MediaGrantPayload
 import dev.dres.api.rest.handler.preview.MediaGrantRegistry
 import dev.dres.api.rest.handler.preview.MediaRequestGuard
@@ -99,7 +100,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     fun `a prepared payload is served to the session it was minted for`() {
         val file = this.tempMedia()
         val session = "grant-session-${UUID.randomUUID()}"
-        val grant = MediaGrantRegistry.mint(session, "evaluation-1", "task-1", MediaGrantPayload.Preview(file))
+        val grant = MediaGrantRegistry.mint(session, "evaluation-1", "task-1", MediaGrantLevel.HINT, MediaGrantPayload.Preview(file))
 
         val response = this.get(this.startServer(), grant.id, session)
 
@@ -114,7 +115,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     /** The whole point of grants: the URL alone is useless to another session. */
     @Test
     fun `another session cannot redeem a grant`() {
-        val grant = MediaGrantRegistry.mint("session-owner", "evaluation-1", "task-1", MediaGrantPayload.Preview(this.tempMedia()))
+        val grant = MediaGrantRegistry.mint("session-owner", "evaluation-1", "task-1", MediaGrantLevel.HINT, MediaGrantPayload.Preview(this.tempMedia()))
 
         val response = this.get(this.startServer(), grant.id, "session-intruder")
 
@@ -123,7 +124,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
 
     @Test
     fun `an anonymous request is rejected before the grant is touched`() {
-        val grant = MediaGrantRegistry.mint("session-owner", "evaluation-1", "task-1", MediaGrantPayload.Preview(this.tempMedia()))
+        val grant = MediaGrantRegistry.mint("session-owner", "evaluation-1", "task-1", MediaGrantLevel.HINT, MediaGrantPayload.Preview(this.tempMedia()))
 
         val response = this.get(this.startServer(), grant.id, null)
 
@@ -140,6 +141,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     @Test
     fun `an expired grant is rejected`() {
         val grant = MediaGrantRegistry.mint(
+            level = MediaGrantLevel.HINT,
             session = "session-a",
             evaluationId = "evaluation-1",
             taskTemplateId = "task-1",
@@ -156,7 +158,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     /** Ending the run must make outstanding URLs useless, not merely expire them eventually. */
     @Test
     fun `revoking an evaluation makes its grants unusable`() {
-        val grant = MediaGrantRegistry.mint("session-a", "evaluation-1", "task-1", MediaGrantPayload.Preview(this.tempMedia()))
+        val grant = MediaGrantRegistry.mint("session-a", "evaluation-1", "task-1", MediaGrantLevel.HINT, MediaGrantPayload.Preview(this.tempMedia()))
         val port = this.startServer()
         MediaGrantRegistry.revokeEvaluation("evaluation-1")
 
@@ -166,7 +168,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     @Test
     fun `a grant whose payload vanished reports a missing file instead of serving nothing`() {
         val file = this.tempMedia()
-        val grant = MediaGrantRegistry.mint("session-a", "evaluation-1", "task-1", MediaGrantPayload.Preview(file))
+        val grant = MediaGrantRegistry.mint("session-a", "evaluation-1", "task-1", MediaGrantLevel.HINT, MediaGrantPayload.Preview(file))
         Files.delete(file)
 
         val response = this.get(this.startServer(), grant.id, "session-a")
@@ -177,6 +179,7 @@ class MediaGrantRedemptionTest : AbstractDresIntegrationTest() {
     @Test
     fun `the redemption budget is enforced over HTTP`() {
         val grant = MediaGrantRegistry.mint(
+            level = MediaGrantLevel.HINT,
             session = "session-a",
             evaluationId = "evaluation-1",
             taskTemplateId = "task-1",

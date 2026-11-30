@@ -8,6 +8,7 @@ import {
   pairwise,
   share,
   shareReplay,
+  startWith,
   switchMap,
   take
 } from "rxjs/operators";
@@ -70,6 +71,13 @@ export class RunViewerComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Observable of the {@link Widget} that should be displayed at the bottom. */
   bottomWidget: Observable<Widget>;
+
+  /**
+   * Whether the current run defines team groups at all.
+   *
+   * The teams/team groups switch is only useful when there is something to switch to.
+   */
+  hasTeamGroups: Observable<boolean>;
 
   noUi: Observable<boolean>;
 
@@ -235,6 +243,15 @@ export class RunViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
+    /*
+     * Whether the run defines team groups at all; the switch between teams and team groups in the footer is only
+     * offered when there is something to switch to.
+     */
+    this.hasTeamGroups = this.info.pipe(
+      map((info) => (info?.teamGroups?.length ?? 0) > 0),
+      startWith(false)
+    );
+
     /* Basic observable that fires when a task starts.  */
     this.taskStarted = merge(of(null as ApiEvaluationState), this.state).pipe(
       pairwise(),
@@ -288,6 +305,20 @@ export class RunViewerComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.wsService.disconnect();
     this.titleService.setTitle('DRES');
+  }
+
+  /**
+   * Switches the bottom widget between the team list and the team group list.
+   *
+   * Compactness is preserved, so a compact team view is exchanged for the compact team group view rather than for the
+   * full one.
+   *
+   * @param groups Whether the team groups should be shown instead of the teams.
+   */
+  public switchBottomTeamsMode(groups: boolean, current: Widget) {
+    const compact = current.name.startsWith('compact_');
+    const target = groups ? 'team_group_score' : 'team_score';
+    this.updateWidgetForPosition('bottom', compact ? `compact_${target}` : target);
   }
 
   /**

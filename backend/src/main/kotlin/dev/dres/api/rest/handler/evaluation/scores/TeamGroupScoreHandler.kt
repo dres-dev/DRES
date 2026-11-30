@@ -4,20 +4,18 @@ import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.GetRestHandler
 import dev.dres.utilities.extensions.eligibleManagerForId
 import dev.dres.utilities.extensions.evaluationId
-import dev.dres.utilities.extensions.isParticipant
 import dev.dres.api.rest.types.evaluation.scores.ApiTeamGroupValue
 import dev.dres.api.rest.types.status.ErrorStatus
 import dev.dres.api.rest.types.status.ErrorStatusException
-import dev.dres.data.model.run.RunActionContext
-import dev.dres.data.model.run.RunActionContext.Companion.runActionContext
 import dev.dres.run.InteractiveRunManager
 import io.javalin.http.Context
 import io.javalin.openapi.*
-import jetbrains.exodus.database.TransientEntityStore
-import kotlinx.dnq.query.toList
 
 /**
+ * Returns the current aggregated value of every team group of the running task.
  *
+ * Values are computed on read, so a grouped scoreboard keeps up with submissions without an updatable having to
+ * remember to refresh it.
  */
 class TeamGroupScoreHandler : AbstractScoreHandler(), GetRestHandler<List<ApiTeamGroupValue>> {
     override val route = "score/evaluation/{evaluationId}/teamGroup/list"
@@ -43,13 +41,8 @@ class TeamGroupScoreHandler : AbstractScoreHandler(), GetRestHandler<List<ApiTea
         if (!AccessManager.canObserveRunState(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
-        val rac = ctx.runActionContext()
-        val aggregators = manager.currentTask(rac)?.teamGroupAggregators
+        val task = TeamGroupScores.currentTask(manager)
             ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
-        /* Each team group of the template, with its current aggregate; a group without a value reports 0.0. */
-        return manager.template.teamGroups.map { group ->
-            ApiTeamGroupValue(group.name!!, aggregators[group.id]?.lastValue ?: 0.0)
-        }
-
+        return TeamGroupScores.refresh(manager, task)
     }
 }

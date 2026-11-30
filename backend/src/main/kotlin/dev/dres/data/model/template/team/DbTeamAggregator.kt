@@ -16,6 +16,7 @@ class DbTeamAggregator(entity: Entity) : XdEnumEntity(entity) {
     companion object : XdEnumEntityType<DbTeamAggregator>() {
         val MAX by enumField { description = "MAX" }
         val MIN by enumField { description = "MIN" }
+        val SUM by enumField { description = "SUM" }
         val MEAN by enumField { description = "MEAN" }
         val LAST by enumField { description = "LAST" }
     }

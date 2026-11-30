@@ -460,6 +460,12 @@
               "$ref" : "#/components/schemas/ApiTeamInfo"
             }
           },
+          "teamGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiTeamGroupInfo"
+            }
+          },
           "taskTemplates" : {
             "type" : "array",
             "items" : {
@@ -467,7 +473,7 @@
             }
           }
         },
-        "required" : [ "id", "name", "type", "status", "properties", "templateId", "teams", "taskTemplates" ]
+        "required" : [ "id", "name", "type", "status", "properties", "templateId", "teams", "teamGroups", "taskTemplates" ]
       },
       "ApiEvaluationOverview" : {
         "type" : "object",
@@ -657,6 +663,27 @@
         },
         "required" : [ "templateId", "name", "taskGroup", "taskType" ]
       },
+      "ApiTeamGroupInfo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "aggregation" : {
+            "$ref" : "#/components/schemas/ApiTeamAggregatorType"
+          },
+          "teams" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "id", "name", "aggregation", "teams" ]
+      },
       "ApiTeamInfo" : {
         "type" : "object",
         "properties" : {
@@ -803,18 +830,65 @@
         },
         "required" : [ "score", "timestamp" ]
       },
-      "ApiTeamGroupValue" : {
+      "ApiTeamGroupHistory" : {
         "type" : "object",
         "properties" : {
+          "id" : {
+            "type" : "string"
+          },
           "name" : {
             "type" : "string"
+          },
+          "aggregation" : {
+            "$ref" : "#/components/schemas/ApiTeamAggregatorType"
+          },
+          "sequence" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiTeamGroupHistoryPoint"
+            }
+          }
+        },
+        "required" : [ "id", "name", "aggregation", "sequence" ]
+      },
+      "ApiTeamGroupHistoryPoint" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "value" : {
             "type" : "number",
             "format" : "double"
           }
         },
-        "required" : [ "name", "value" ]
+        "required" : [ "timestamp", "value" ]
+      },
+      "ApiTeamGroupValue" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "aggregation" : {
+            "$ref" : "#/components/schemas/ApiTeamAggregatorType"
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "teams" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiScore"
+            }
+          }
+        },
+        "required" : [ "id", "name", "aggregation", "value", "teams" ]
       },
       "ApiAnswer" : {
         "type" : "object",
@@ -1561,7 +1635,7 @@
       },
       "ApiTeamAggregatorType" : {
         "type" : "string",
-        "enum" : [ "MIN", "MAX", "MEAN", "LAST" ]
+        "enum" : [ "MIN", "MAX", "SUM", "MEAN", "LAST" ]
       },
       "ApiTeamGroup" : {
         "type" : "object",
@@ -5908,6 +5982,72 @@
           },
           "401" : {
             "description" : "Unauthorized",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/score/evaluation/{evaluationId}/teamGroup/history/{group}" : {
+      "get" : {
+        "tags" : [ "Evaluation Scores" ],
+        "summary" : "Returns the value history of a team group of the current task.",
+        "operationId" : "getApiV2ScoreEvaluationByEvaluationIdTeamGroupHistoryByGroup",
+        "parameters" : [ {
+          "name" : "evaluationId",
+          "in" : "path",
+          "description" : "The evaluation ID.",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "group",
+          "in" : "path",
+          "description" : "Name of the team group.",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiTeamGroupHistory"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorStatus"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden",
             "content" : {
               "application/json" : {
                 "schema" : {

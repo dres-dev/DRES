@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
 import { Overlay } from '@angular/cdk/overlay';
-import { EMPTY, Subject, merge, of } from 'rxjs';
+import { EMPTY, Subject, map, merge, of } from 'rxjs';
 
 import { RunViewerComponent } from './run-viewer.component';
 import { AppConfig } from '../app.config';
@@ -173,4 +173,51 @@ describe('RunViewerComponent WebSocket wiring', () => {
 
     expect(runService.getApiV2EvaluationByEvaluationIdState).toHaveBeenCalledWith('eval-1');
   }));
+
+  // ── team groups ────────────────────────────────────────────────────────────
+
+  it('reports whether the run defines team groups', fakeAsync(() => {
+    component.ngOnInit();
+    let hasGroups: boolean = null;
+    component.hasTeamGroups.subscribe((value) => (hasGroups = value));
+    tick();
+
+    expect(hasGroups).toBeFalse();
+
+    runService.getApiV2EvaluationByEvaluationIdInfo.and.returnValue(
+      of({ name: 'Test Eval', teamGroups: [{ id: 'g1', name: 'G', aggregation: 'MAX', teams: ['t1'] }] } as any)
+    );
+    component.info = runService.getApiV2EvaluationByEvaluationIdInfo('eval-1');
+    component.hasTeamGroups = component.info.pipe(map((info) => (info?.teamGroups?.length ?? 0) > 0));
+    component.hasTeamGroups.subscribe((value) => (hasGroups = value));
+    tick();
+
+    expect(hasGroups).toBeTrue();
+  }));
+
+  it('switches the bottom widget to the team groups', () => {
+    const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+    component.updateWidgetForPosition = jasmine.createSpy('updateWidgetForPosition');
+
+    component.switchBottomTeamsMode(true, { name: 'team_score' } as any);
+
+    expect(component.updateWidgetForPosition).toHaveBeenCalledWith('bottom', 'team_group_score');
+    expect(router).toBeDefined();
+  });
+
+  it('keeps the compact layout when switching to the team groups', () => {
+    component.updateWidgetForPosition = jasmine.createSpy('updateWidgetForPosition');
+
+    component.switchBottomTeamsMode(true, { name: 'compact_team_score' } as any);
+
+    expect(component.updateWidgetForPosition).toHaveBeenCalledWith('bottom', 'compact_team_group_score');
+  });
+
+  it('switches back to the teams', () => {
+    component.updateWidgetForPosition = jasmine.createSpy('updateWidgetForPosition');
+
+    component.switchBottomTeamsMode(false, { name: 'team_group_score' } as any);
+
+    expect(component.updateWidgetForPosition).toHaveBeenCalledWith('bottom', 'team_score');
+  });
 });

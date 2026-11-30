@@ -25,6 +25,7 @@ data class ApiEvaluationInfo(
     val templateId: String,
     val templateDescription: String?,
     val teams: List<ApiTeamInfo>,
+    val teamGroups: List<ApiTeamGroupInfo>,
     val taskTemplates: List<ApiTaskTemplateInfo>,
 ) {
     constructor(manager: RunManager): this(
@@ -41,6 +42,9 @@ data class ApiEvaluationInfo(
         manager.template.id,
         manager.template.description,
         manager.template.teams.asSequence().map { team -> ApiTeamInfo(team) }.toList(),
+        manager.template.teamGroups.mapNotNull { group ->
+            group.id?.let { id -> ApiTeamGroupInfo(id, group.name ?: id, group.aggregation, group.teams.map { it.teamId }) }
+        },
         manager.template.tasks.map { task -> ApiTaskTemplateInfo(task) }.toList()
     )
 }

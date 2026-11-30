@@ -52,13 +52,13 @@ class CurrentTaskScoreHandler : AbstractScoreHandler(),
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
 
-        val rac = ctx.runActionContext()
-        val template = manager.currentTaskTemplate(rac)
-        val scores = manager.currentTask(rac)?.scorer?.scoreMap() ?: emptyMap()
+        val task = TeamGroupScores.currentTask(manager)
+            ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
+        val scores = task.scorer.scoreMap()
 
         return ApiScoreOverview(
-            template.name,
-            template.taskGroup,
+            task.template.name,
+            task.template.taskGroup,
             manager.template.teams.map { team -> ApiScore(team.id!!, scores[team.id] ?: 0.0) }.toList()
         )
 

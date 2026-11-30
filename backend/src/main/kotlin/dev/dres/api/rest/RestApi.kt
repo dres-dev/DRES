@@ -180,6 +180,7 @@ object RestApi {
             ListScoreSeriesHandler(),
             ListScoreboardsHandler(),
             TeamGroupScoreHandler(),
+            TeamGroupHistoryHandler(),
 
             // Evaluation administration
             CreateEvaluationHandler(store, cache),

@@ -28,6 +28,7 @@ import { LeaderboardViewerComponent } from './leaderboard-viewer/leaderboard-vie
 import { CompactTeamsViewerComponent } from './compact-teams-viewer/compact-teams-viewer.component';
 import { RecentSubmissionsComponent } from './recent-submissions/recent-submissions.component';
 import { CompactScoreGraphComponent } from './compact-score-graph/compact-score-graph.component';
+import { TeamGroupViewerComponent } from './team-group-viewer/team-group-viewer.component';
 
 @NgModule({
   imports: [
@@ -57,6 +58,7 @@ import { CompactScoreGraphComponent } from './compact-score-graph/compact-score-
     CompactTeamsViewerComponent,
     RecentSubmissionsComponent,
     CompactScoreGraphComponent,
+    TeamGroupViewerComponent,
   ],
   exports: [RunViewerComponent],
   declarations: [RunViewerComponent, TaskViewerComponent, TeamsViewerComponent, ScoreboardViewerComponent],

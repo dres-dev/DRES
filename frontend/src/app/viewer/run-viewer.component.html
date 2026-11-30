@@ -126,6 +126,13 @@
       <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
       <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
       <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
+        [info]="info"
+        [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
 
     <div
@@ -162,6 +169,13 @@
       <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
       <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
       <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
+        [info]="info"
+        [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
 
     <div
@@ -198,10 +212,37 @@
       <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
       <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
       <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
+        [info]="info"
+        [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
   </div>
 
-  <div class="footer" *ngIf="bottomWidget | async" [ngSwitch]="(bottomWidget | async)?.name">
+  <div class="footer" *ngIf="bottomWidget | async as bottom" [ngSwitch]="bottom?.name">
+    <div class="footer-switch" *ngIf="hasTeamGroups | async">
+      <button
+        mat-icon-button
+        class="switch"
+        [class.active]="!bottom.name.includes('group')"
+        (click)="switchBottomTeamsMode(false, bottom)"
+        matTooltip="Show the teams"
+      >
+        <mat-icon>groups</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        class="switch"
+        [class.active]="bottom.name.includes('group')"
+        (click)="switchBottomTeamsMode(true, bottom)"
+        matTooltip="Show the team groups"
+      >
+        <mat-icon>workspaces</mat-icon>
+      </button>
+    </div>
     <app-teams-viewer
       *ngSwitchCase="'team_score'"
       [runId]="evaluationId"
@@ -219,5 +260,20 @@
       [refreshEvents]="refreshEvents"
       [reconnected]="reconnected"
     ></app-compact-teams-viewer>
+    <app-team-group-viewer
+      *ngSwitchCase="'team_group_score'"
+      [info]="info"
+      [state]="state"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
+    ></app-team-group-viewer>
+    <app-team-group-viewer
+      *ngSwitchCase="'compact_team_group_score'"
+      [compact]="true"
+      [info]="info"
+      [state]="state"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
+    ></app-team-group-viewer>
   </div>
 </div>

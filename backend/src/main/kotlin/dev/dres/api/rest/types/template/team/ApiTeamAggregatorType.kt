@@ -12,7 +12,7 @@ import dev.dres.data.model.template.team.TeamId
  */
 enum class ApiTeamAggregatorType {
 
-    MIN, MAX, MEAN, LAST;
+    MIN, MAX, SUM, MEAN, LAST;
 
 
     /**
@@ -23,6 +23,7 @@ enum class ApiTeamAggregatorType {
     fun toDb(): DbTeamAggregator = when(this) {
         MIN -> DbTeamAggregator.MIN
         MAX -> DbTeamAggregator.MAX
+        SUM -> DbTeamAggregator.SUM
         MEAN -> DbTeamAggregator.MEAN
         LAST -> DbTeamAggregator.LAST
     }
@@ -36,6 +37,7 @@ enum class ApiTeamAggregatorType {
     fun newInstance(teamIds: Set<TeamId>) = when(this) {
         MAX -> TeamAggregatorImpl.Max(teamIds)
         MIN -> TeamAggregatorImpl.Min(teamIds)
+        SUM -> TeamAggregatorImpl.Sum(teamIds)
         MEAN -> TeamAggregatorImpl.Mean(teamIds)
         LAST -> TeamAggregatorImpl.Last(teamIds)
     }

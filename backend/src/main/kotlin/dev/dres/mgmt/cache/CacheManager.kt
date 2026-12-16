@@ -361,7 +361,7 @@ class CacheManager(private val config: Config, private val store: TransientEntit
                     .addArguments("-c:v", "libx264")
                     .addArguments("-c:a", "aac")
                     .addArguments("-b:v", "2000k")
-                    .addArguments("-filter:v", "scale=${this@CacheManager.config.cache.previewVideoMaxSize}:-1")
+                    .addArguments("-filter:v", "scale=${this@CacheManager.config.cache.previewVideoMaxSize}:-2")
                     .addArguments("-tune", "zerolatency")
                     .addArguments("-preset", "slow")
                     .setOutputListener { l -> LOGGER.debug(MARKER, l); }

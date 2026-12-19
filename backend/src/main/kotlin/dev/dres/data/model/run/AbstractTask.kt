@@ -163,17 +163,29 @@ abstract class AbstractTask(protected val store: TransientEntityStore, task: DbT
     }.asSequence()
 
     /** Map of [TeamGroupId] to [TeamAggregatorImpl]. */
-    val teamGroupAggregators: Map<TeamGroupId, TeamAggregatorImpl> by lazy {
+    override val teamGroupAggregators: Map<TeamGroupId, TeamAggregatorImpl> by lazy {
         this.evaluationRun.template.teamGroups.associate { it.id!! to it.newAggregator() }
     }
 
     /**
      * Updates the per-team aggregation for this [AbstractInteractiveTask].
      *
+     * The aggregators are stateful (they also record a history), therefore this must be called with the full score
+     * map on every read of the group values — not only when a submission arrives.
+     *
      * @param teamScores Map of team scores.
+     * @return The [TeamGroupId]s whose value changed.
      */
-    internal fun updateTeamAggregation(teamScores: Map<TeamId, Double>) {
-        this.teamGroupAggregators.values.forEach { it.aggregate(teamScores) }
+    override fun updateTeamAggregation(teamScores: Map<TeamId, Double>): Set<TeamGroupId> {
+        val changed = mutableSetOf<TeamGroupId>()
+        this.teamGroupAggregators.forEach { (groupId, aggregator) ->
+            val previous = aggregator.lastValue
+            aggregator.aggregate(teamScores)
+            if (aggregator.lastValue != previous) {
+                changed.add(groupId)
+            }
+        }
+        return changed
     }
 
     override fun getSubmissions(): List<ApiSubmission> = this.store.transactional(true) {

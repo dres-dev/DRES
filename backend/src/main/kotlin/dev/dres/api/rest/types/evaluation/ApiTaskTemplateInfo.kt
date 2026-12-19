@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  * Since this information usually doesn't change in the course of a run, it allows for local caching and other optimizations.
  *
  * @author Ralph Gasser & Loris Sauter
- * @version 1.2.0
+ * @version 1.3.0
  */
 @Serializable
 data class ApiTaskTemplateInfo(
@@ -19,14 +19,16 @@ data class ApiTaskTemplateInfo(
     val comment: String?,
     val taskGroup: String,
     val taskType: String,
-    val duration: Long?
+    val duration: Long?,
+    val submissionBudget: List<ApiSubmissionBudget> = emptyList()
 ) {
-    constructor(task: ApiTaskTemplate) : this(
+    constructor(task: ApiTaskTemplate, submissionBudget: List<ApiSubmissionBudget> = emptyList()) : this(
         task.id!!,
         task.name,
         task.comment,
         task.taskGroup,
         task.taskType,
-        task.duration
+        task.duration,
+        submissionBudget
     )
 }

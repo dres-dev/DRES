@@ -8,13 +8,42 @@
       </mat-form-field>
     </p>
 
-    <p
-      style="width: 100%"
-      matTooltip="Whether participants are allowed to view the tasks.
-                             Set to false if this is not desired.
-                             If false, only users with the role VIEWER can view the tasks."
-    >
-      <mat-checkbox formControlName="participantsCanView"> Participants Can View </mat-checkbox>
+    <p>
+      <mat-form-field style="width: 100%">
+        <mat-label>Results visible to participants</mat-label>
+        <mat-select formControlName="resultVisibility" required>
+          <mat-option *ngFor="let option of resultVisibilities" [value]="option.value" [matTooltip]="option.description">
+            {{ option.label }}
+          </mat-option>
+        </mat-select>
+        <mat-hint>Submissions, scores and query objects. Independent of the hints.</mat-hint>
+      </mat-form-field>
+    </p>
+
+    <p>
+      <mat-form-field style="width: 100%">
+        <mat-label>Hints visible to participants</mat-label>
+        <mat-select formControlName="hintVisibility" required>
+          <mat-option *ngFor="let option of hintVisibilities" [value]="option.value" [matTooltip]="option.description">
+            {{ option.label }}
+          </mat-option>
+        </mat-select>
+        <mat-hint>Hints and the media that belongs to them. Independent of the results.</mat-hint>
+      </mat-form-field>
+    </p>
+
+    <p matTooltip="How many viewer connections one user may hold. 0 disables the limit.">
+      <mat-form-field style="width: 100%">
+        <mat-label>Viewers per user</mat-label>
+        <input type="number" min="0" step="1" matInput formControlName="limitViewersPerUser" required />
+      </mat-form-field>
+    </p>
+
+    <p matTooltip="How many viewer connections a whole team may hold. 0 disables the limit.">
+      <mat-form-field style="width: 100%">
+        <mat-label>Viewers per team</mat-label>
+        <input type="number" min="0" step="1" matInput formControlName="limitViewersPerTeam" required />
+      </mat-form-field>
     </p>
 
     <p style="width: 100%" matTooltip="Whether a task can be started multiple times.">
@@ -22,9 +51,7 @@
     </p>
 
     <p style="width: 100%" matTooltip="Whether task order should be randomized for all teams.">
-      <mat-checkbox formControlName="shuffleTasks" >
-        Shuffle Tasks (Async only)
-      </mat-checkbox>
+      <mat-checkbox formControlName="shuffleTasks"> Shuffle Tasks (Async only) </mat-checkbox>
     </p>
 
     <p matTooltip="Maximum number of Submissions to be displayed per Team. Set to 0 or leave empty for unlimited.">

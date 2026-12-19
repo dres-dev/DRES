@@ -26,9 +26,17 @@
     <!-- VIEWER_PLAYBACK -->
     <div *ngIf="(viewerState | async) === 4">
       <h2 style="text-align: center">{{ currentTaskName | async }} ({{ toFormattedTime(timeLeft | async) }})</h2>
+      <ul class="budget" *ngIf="(submissionBudget | async)?.length">
+        <li *ngFor="let budget of submissionBudget | async" [class.exhausted]="remaining(budget) === 0">
+          {{ budgetLabel(budget) }}: {{ remaining(budget) }} of {{ budget.limit }} left
+        </li>
+      </ul>
       <div *ngIf="currentTaskHint | async">
         <app-text-object-preview [queryContent]="currentHintContent"></app-text-object-preview>
-        <app-video-object-preview [queryObject]="currentHintContent" [muted]="(config.configAsObservable | async).effects.mute"></app-video-object-preview>
+        <app-video-object-preview
+          [queryObject]="currentHintContent"
+          [muted]="(config.configAsObservable | async).effects.mute"
+        ></app-video-object-preview>
         <app-image-object-preview [queryContent]="currentHintContent"></app-image-object-preview>
       </div>
     </div>
@@ -36,6 +44,11 @@
     <!-- VIEWER_TASK_ENDED -->
     <div *ngIf="(viewerState | async) === 5">
       <h2 class="header">{{ currentTaskName | async }} (Task complete)</h2>
+      <ul class="budget" *ngIf="(submissionBudget | async)?.length">
+        <li *ngFor="let budget of submissionBudget | async" [class.exhausted]="remaining(budget) === 0">
+          {{ budgetLabel(budget) }}: {{ remaining(budget) }} of {{ budget.limit }} left
+        </li>
+      </ul>
       <div *ngIf="currentTargetContent | async">
         <app-text-object-preview [queryContent]="currentTargetContent"></app-text-object-preview>
         <app-video-object-preview [queryObject]="currentTargetContent" [muted]="true"></app-video-object-preview>
@@ -43,10 +56,29 @@
       </div>
     </div>
 
-    <audio #audio_beep_1 src="/immutable/assets/audio/beep_1.ogg" [muted]="(config.configAsObservable | async).effects.mute" hidden></audio>
-    <audio #audio_beep_2 src="/immutable/assets/audio/beep_2.ogg" [muted]="(config.configAsObservable | async).effects.mute" hidden></audio>
-    <audio #audio_ding src="/immutable/assets/audio/ding.ogg" [muted]="(config.configAsObservable | async).effects.mute" hidden></audio>
-    <audio #audio_glass src="/immutable/assets/audio/glass.ogg" [muted]="(config.configAsObservable | async).effects.mute" hidden></audio>
-
+    <audio
+      #audio_beep_1
+      src="/immutable/assets/audio/beep_1.ogg"
+      [muted]="(config.configAsObservable | async).effects.mute"
+      hidden
+    ></audio>
+    <audio
+      #audio_beep_2
+      src="/immutable/assets/audio/beep_2.ogg"
+      [muted]="(config.configAsObservable | async).effects.mute"
+      hidden
+    ></audio>
+    <audio
+      #audio_ding
+      src="/immutable/assets/audio/ding.ogg"
+      [muted]="(config.configAsObservable | async).effects.mute"
+      hidden
+    ></audio>
+    <audio
+      #audio_glass
+      src="/immutable/assets/audio/glass.ogg"
+      [muted]="(config.configAsObservable | async).effects.mute"
+      hidden
+    ></audio>
   </div>
 </mat-card>

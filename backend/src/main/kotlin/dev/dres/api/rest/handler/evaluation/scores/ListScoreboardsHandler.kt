@@ -32,6 +32,7 @@ class ListScoreboardsHandler : AbstractScoreHandler(), GetRestHandler<List<Strin
     )
     override fun doGet(ctx: Context): List<String>  {
         val manager = ctx.eligibleManagerForId<RunManager>()
-        return manager.scoreboards.map { it.name }
+        /* Team groups are addressable as series, too, so they are listed alongside the scoreboards. */
+        return manager.scoreboards.map { it.name } + manager.template.teamGroups.mapNotNull { it.name }
     }
 }

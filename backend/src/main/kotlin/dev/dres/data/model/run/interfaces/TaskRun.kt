@@ -6,6 +6,8 @@ import dev.dres.api.rest.types.template.tasks.ApiTaskTemplate
 import dev.dres.data.model.run.InteractiveAsynchronousEvaluation.IATaskRun
 import dev.dres.data.model.submissions.DbSubmission
 import dev.dres.data.model.template.task.TaskTemplateId
+import dev.dres.data.model.template.team.TeamAggregatorImpl
+import dev.dres.data.model.template.team.TeamGroupId
 import dev.dres.data.model.template.team.TeamId
 import dev.dres.run.score.Scoreable
 import dev.dres.run.score.scorer.CachingTaskScorer
@@ -42,6 +44,17 @@ interface TaskRun: Run, Scoreable {
 
     /** The [CachingTaskScorer] used to update score for this [IATaskRun]. */
     val scorer: CachingTaskScorer
+
+    /** Map of [TeamGroupId] to the [TeamAggregatorImpl] aggregating the scores of the group's teams for this [TaskRun]. */
+    val teamGroupAggregators: Map<TeamGroupId, TeamAggregatorImpl>
+
+    /**
+     * Updates the value of every team group aggregator of this [TaskRun] from the given per-team scores.
+     *
+     * @param teamScores Map of [TeamId] to score.
+     * @return The [TeamGroupId]s whose value changed.
+     */
+    fun updateTeamAggregation(teamScores: Map<TeamId, Double>): Set<TeamGroupId>
 
     /**
      * Prepares this [TaskRun] for later starting.

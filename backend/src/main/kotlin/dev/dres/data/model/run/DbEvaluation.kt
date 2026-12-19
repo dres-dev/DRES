@@ -2,6 +2,8 @@ package dev.dres.data.model.run
 
 import com.fasterxml.jackson.module.kotlin.*
 import dev.dres.api.rest.types.evaluation.ApiEvaluation
+import dev.dres.api.rest.types.evaluation.ApiHintVisibility
+import dev.dres.api.rest.types.evaluation.ApiResultVisibility
 import dev.dres.data.model.PersistentEntity
 import dev.dres.data.model.run.interfaces.Evaluation
 import dev.dres.data.model.run.interfaces.EvaluationId
@@ -64,8 +66,25 @@ class DbEvaluation(entity: Entity) : PersistentEntity(entity), Evaluation {
     /** The [DbTask]s that belong to this [DbEvaluation]. */
     val tasks by xdChildren0_N<DbEvaluation, DbTask>(DbTask::evaluation)
 
-    /** Flag indicating that participants can also use the viewer for this [DbEvaluation]. */
+    /** Flag indicating that participants can also use the viewer for this [DbEvaluation]. Derived from the two visibility axes. */
     var participantCanView by xdBooleanProp()
+
+    /**
+     * Which results participants may see, as an [ApiResultVisibility] name.
+     *
+     * Stored as a name rather than an entity so the column stays readable and needs no lookup. Null means "never set",
+     * which is derived from [participantCanView] — that is how runs created before the setting existed are mapped.
+     */
+    var resultVisibility by xdStringProp()
+
+    /** Whether participants see queries, as an [ApiHintVisibility] name. Null means "derive from [participantCanView]". */
+    var hintVisibility by xdStringProp()
+
+    /** Maximum viewer sessions per participant user; 0 means unlimited. */
+    var limitViewersPerUser by xdIntProp()
+
+    /** Maximum viewer sessions per team; 0 means unlimited. */
+    var limitViewersPerTeam by xdIntProp()
 
     /** Flag indicating that tasks should be shuffled. is only used for asynchronous runs */
     var shuffleTasks by xdBooleanProp()
@@ -78,6 +97,34 @@ class DbEvaluation(entity: Entity) : PersistentEntity(entity), Evaluation {
 
     /** A serialized representation of the task permutation map used for [InteractiveAsynchronousEvaluation]s */
     var taskPermutationString by xdStringProp()
+
+    /**
+     * The effective result visibility of this run.
+     *
+     * A run that predates the setting has no stored axis; its [participantCanView] flag then decides, so an old "true"
+     * keeps meaning "everything" and an old "false" keeps meaning "nothing".
+     */
+    fun resultVisibility(): ApiResultVisibility =
+        this.resultVisibility?.let { stored -> ApiResultVisibility.entries.firstOrNull { it.name == stored } }
+            ?: if (this.participantCanView) ApiResultVisibility.ALL else ApiResultVisibility.NONE
+
+    /** The effective hint visibility of this run; see [resultVisibility] for the fallback of older runs. */
+    fun hintVisibility(): ApiHintVisibility =
+        this.hintVisibility?.let { stored -> ApiHintVisibility.entries.firstOrNull { it.name == stored } }
+            ?: if (this.participantCanView) ApiHintVisibility.ALL else ApiHintVisibility.NONE
+
+    /** Writes both visibility axes and keeps the deprecated [participantCanView] flag in step with them. */
+    fun setVisibility(results: ApiResultVisibility, hints: ApiHintVisibility) {
+        this.resultVisibility = results.name
+        this.hintVisibility = hints.name
+        this.participantCanView = results.visible || hints.visible
+    }
+
+    /** Writes the viewer caps, where 0 means unlimited. */
+    fun setViewerLimits(perUser: Int, perTeam: Int) {
+        this.limitViewersPerUser = perUser.coerceAtLeast(0)
+        this.limitViewersPerTeam = perTeam.coerceAtLeast(0)
+    }
 
     fun permutation() : Map<TeamId, List<Int>>? {
         val mapper = jacksonObjectMapper()

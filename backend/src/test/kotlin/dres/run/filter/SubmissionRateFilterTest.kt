@@ -18,13 +18,13 @@ class SubmissionRateFilterTest {
 
     @Test
     fun `first submission from a user is always accepted`() {
-        val filter = SubmissionRateFilter(minDelayMs = 500)
+        val filter = SubmissionRateFilter(limit = 500)
         assertTrue(filter.test(submission("user-1")))
     }
 
     @Test
     fun `second submission before delay elapses is rejected`() {
-        val filter = SubmissionRateFilter(minDelayMs = 5000)
+        val filter = SubmissionRateFilter(limit = 5000)
         filter.test(submission("user-1")) // first call — accepted, records timestamp
         // immediately call again — not enough time has passed
         assertFalse(filter.test(submission("user-1")))
@@ -32,7 +32,7 @@ class SubmissionRateFilterTest {
 
     @Test
     fun `second submission after delay elapses is accepted`() {
-        val filter = SubmissionRateFilter(minDelayMs = 50)
+        val filter = SubmissionRateFilter(limit = 50)
         filter.test(submission("user-1"))
         Thread.sleep(100) // wait longer than the required delay
         assertTrue(filter.test(submission("user-1")))
@@ -40,7 +40,7 @@ class SubmissionRateFilterTest {
 
     @Test
     fun `rate limit is per user — different users do not interfere`() {
-        val filter = SubmissionRateFilter(minDelayMs = 5000)
+        val filter = SubmissionRateFilter(limit = 5000)
         assertTrue(filter.test(submission("user-1")))
         // user-2 submits immediately after user-1 — should not be affected by user-1's timestamp
         assertTrue(filter.test(submission("user-2")))
@@ -48,7 +48,7 @@ class SubmissionRateFilterTest {
 
     @Test
     fun `third submission immediately after second is also rejected`() {
-        val filter = SubmissionRateFilter(minDelayMs = 5000)
+        val filter = SubmissionRateFilter(limit = 5000)
         filter.test(submission("user-1"))
         filter.test(submission("user-1")) // rejected, but also resets the timestamp
         assertFalse(filter.test(submission("user-1")))

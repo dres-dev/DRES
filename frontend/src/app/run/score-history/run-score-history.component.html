@@ -1,8 +1,8 @@
 <div class="grid">
   <div class="header">
     <mat-form-field appearance="fill">
-      <mat-label>Select scoreboard</mat-label>
-      <mat-select [(ngModel)]="selectedScoreboard">
+      <mat-label>Select scoreboard or team group</mat-label>
+      <mat-select [value]="selectedScoreboard" (selectionChange)="onSelect($event.value)">
         <mat-option *ngFor="let scoreboard of scoreboards | async" [value]="scoreboard">{{ scoreboard }}</mat-option>
       </mat-select>
     </mat-form-field>

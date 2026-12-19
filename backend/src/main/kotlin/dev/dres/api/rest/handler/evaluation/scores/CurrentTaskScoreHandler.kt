@@ -1,5 +1,6 @@
 package dev.dres.api.rest.handler.evaluation.scores
 
+import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.GetRestHandler
 import dev.dres.utilities.extensions.eligibleManagerForId
 import dev.dres.utilities.extensions.evaluationId
@@ -47,18 +48,20 @@ class CurrentTaskScoreHandler : AbstractScoreHandler(),
     override fun doGet(ctx: Context): ApiScoreOverview {
 
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!manager.runProperties.participantCanView && ctx.isParticipant()) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
 
-        val rac = ctx.runActionContext()
-        val template = manager.currentTaskTemplate(rac)
-        val scores = manager.currentTask(rac)?.scorer?.scoreMap() ?: emptyMap()
+        val task = TeamGroupScores.currentTask(manager)
+            ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
+        val scores = task.scorer.scoreMap()
+        val audience = AccessManager.audienceOf(ctx, manager)
 
         return ApiScoreOverview(
-            template.name,
-            template.taskGroup,
-            manager.template.teams.map { team -> ApiScore(team.id!!, scores[team.id] ?: 0.0) }.toList()
+            task.template.name,
+            task.template.taskGroup,
+            manager.template.teams.filter { audience == null || it.id in audience }
+                .map { team -> ApiScore(team.id!!, scores[team.id] ?: 0.0) }.toList()
         )
 
 

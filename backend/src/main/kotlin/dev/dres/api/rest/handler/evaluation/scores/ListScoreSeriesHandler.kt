@@ -6,8 +6,10 @@ import dev.dres.api.rest.types.evaluation.scores.ApiScoreSeriesPoint
 import dev.dres.api.rest.types.status.ErrorStatus
 import dev.dres.api.rest.types.status.ErrorStatusException
 import dev.dres.data.model.run.interfaces.EvaluationId
+import dev.dres.run.InteractiveRunManager
 import dev.dres.run.eventstream.*
 import dev.dres.run.score.ScoreTimePoint
+import dev.dres.utilities.extensions.eligibleManagerForId
 import io.javalin.http.Context
 import io.javalin.openapi.*
 import java.util.concurrent.ConcurrentHashMap
@@ -46,6 +48,9 @@ class ListScoreSeriesHandler : AbstractScoreHandler(), GetRestHandler<List<ApiSc
         val scoreboard = ctx.pathParamMap().getOrElse("scoreboard") { throw ErrorStatusException(400, "Parameter 'scoreboard' is missing!'", ctx) }
         val evaluationId = ctx.pathParamMap().getOrElse("evaluationId") { throw ErrorStatusException(400, "Parameter 'evaluationId' is missing!'", ctx) }
         val list = this.scoreHistoryMap[evaluationId]?.get(scoreboard) ?: emptyList()
+        /* Team group series are computed on read; refreshing here keeps the samples coming while the page is open. */
+        val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
+        TeamGroupScores.currentTask(manager)?.let { TeamGroupScores.refresh(manager, it) }
         return list.groupBy { it.team }.map { ApiScoreSeries(it.key, scoreboard, it.value.map { p -> ApiScoreSeriesPoint(p.score, p.timestamp) }) }
     }
 

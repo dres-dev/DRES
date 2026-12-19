@@ -20,6 +20,7 @@ class DbSubmissionOption(entity: Entity) : XdEnumEntity(entity) {
         val LIMIT_WRONG_PER_TEAM by enumField { description = "LIMIT_WRONG_PER_TEAM" }
         val LIMIT_TOTAL_PER_TEAM by enumField { description = "LIMIT_TOTAL_PER_TEAM" }
         val LIMIT_CORRECT_PER_MEMBER by enumField { description = "LIMIT_CORRECT_PER_MEMBER" }
+        val LIMIT_CORRECT_PER_ITEM_AND_TEAM by enumField { description = "LIMIT_CORRECT_PER_ITEM_AND_TEAM" }
         val TEMPORAL_SUBMISSION by enumField { description = "TEMPORAL_SUBMISSION" }
         val TEXTUAL_SUBMISSION by enumField { description = "TEXTUAL_SUBMISSION" }
         val ITEM_SUBMISSION by enumField { description = "ITEM_SUBMISSION" }
@@ -41,6 +42,7 @@ class DbSubmissionOption(entity: Entity) : XdEnumEntity(entity) {
         LIMIT_WRONG_PER_TEAM -> MaximumWrongPerTeamFilter(parameters)
         LIMIT_TOTAL_PER_TEAM -> MaximumTotalPerTeamFilter(parameters)
         LIMIT_CORRECT_PER_MEMBER -> MaximumCorrectPerTeamMemberFilter(parameters)
+        LIMIT_CORRECT_PER_ITEM_AND_TEAM -> MaximumCorrectPerItemAndTeamFilter(parameters)
         TEMPORAL_SUBMISSION -> ValidTemporalSubmissionFilter()
         TEXTUAL_SUBMISSION -> ValidTextualSubmissionFilter()
         ITEM_SUBMISSION -> ValidItemSubmissionFilter()

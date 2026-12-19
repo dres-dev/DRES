@@ -6,6 +6,7 @@
   padding: 25px;
   min-height: 30vh;
   background-color: black;
+  user-select: none;
 }
 
 p.countdown {
@@ -21,11 +22,18 @@ p.preview-text {
   display: table-cell;
 }
 
-.task-preview {
-  -webkit-user-select: none;
-  -khtml-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-  -o-user-select: none;
-  user-select: none;
+.budget {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.budget .exhausted {
+  opacity: 0.5;
+  text-decoration: line-through;
 }

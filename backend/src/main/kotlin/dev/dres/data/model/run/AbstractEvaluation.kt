@@ -1,5 +1,7 @@
 package dev.dres.data.model.run
 
+import dev.dres.api.rest.types.evaluation.ApiHintVisibility
+import dev.dres.api.rest.types.evaluation.ApiResultVisibility
 import dev.dres.api.rest.types.template.ApiEvaluationTemplate
 import dev.dres.data.model.run.interfaces.EvaluationId
 import dev.dres.data.model.run.interfaces.EvaluationRun
@@ -64,6 +66,30 @@ abstract class AbstractEvaluation(protected val store: TransientEntityStore, eva
     override var participantCanView: Boolean
         get() = this.store.transactional (true) { this.dbEvaluation.participantCanView }
         internal set(value) { this.dbEvaluation.participantCanView = value}
+
+    /** Which results participants may see. */
+    override val resultVisibility: ApiResultVisibility
+        get() = this.store.transactional(true) { this.dbEvaluation.resultVisibility() }
+
+    /** Whether participants may see the task queries. */
+    override val hintVisibility: ApiHintVisibility
+        get() = this.store.transactional(true) { this.dbEvaluation.hintVisibility() }
+
+    /** Maximum viewer sessions per participant user; 0 means unlimited. */
+    override val limitViewersPerUser: Int
+        get() = this.store.transactional(true) { this.dbEvaluation.limitViewersPerUser }
+
+    /** Maximum viewer sessions per team; 0 means unlimited. */
+    override val limitViewersPerTeam: Int
+        get() = this.store.transactional(true) { this.dbEvaluation.limitViewersPerTeam }
+
+    override fun setVisibility(results: ApiResultVisibility, hints: ApiHintVisibility) {
+        this.dbEvaluation.setVisibility(results, hints)
+    }
+
+    override fun setViewerLimits(perUser: Int, perTeam: Int) {
+        this.dbEvaluation.setViewerLimits(perUser, perTeam)
+    }
 
 
     /** Flag indicating that tasks can be repeated.*/

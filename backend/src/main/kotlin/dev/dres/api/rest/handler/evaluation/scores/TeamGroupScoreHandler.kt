@@ -1,22 +1,21 @@
 package dev.dres.api.rest.handler.evaluation.scores
 
+import dev.dres.api.rest.AccessManager
 import dev.dres.api.rest.handler.GetRestHandler
 import dev.dres.utilities.extensions.eligibleManagerForId
 import dev.dres.utilities.extensions.evaluationId
-import dev.dres.utilities.extensions.isParticipant
 import dev.dres.api.rest.types.evaluation.scores.ApiTeamGroupValue
 import dev.dres.api.rest.types.status.ErrorStatus
 import dev.dres.api.rest.types.status.ErrorStatusException
-import dev.dres.data.model.run.RunActionContext
-import dev.dres.data.model.run.RunActionContext.Companion.runActionContext
 import dev.dres.run.InteractiveRunManager
 import io.javalin.http.Context
 import io.javalin.openapi.*
-import jetbrains.exodus.database.TransientEntityStore
-import kotlinx.dnq.query.toList
 
 /**
+ * Returns the current aggregated value of every team group of the running task.
  *
+ * Values are computed on read, so a grouped scoreboard keeps up with submissions without an updatable having to
+ * remember to refresh it.
  */
 class TeamGroupScoreHandler : AbstractScoreHandler(), GetRestHandler<List<ApiTeamGroupValue>> {
     override val route = "score/evaluation/{evaluationId}/teamGroup/list"
@@ -39,14 +38,11 @@ class TeamGroupScoreHandler : AbstractScoreHandler(), GetRestHandler<List<ApiTea
     )
     override fun doGet(ctx: Context): List<ApiTeamGroupValue> {
         val manager = ctx.eligibleManagerForId<InteractiveRunManager>()
-        if (!manager.runProperties.participantCanView && ctx.isParticipant()) {
+        if (!AccessManager.canSeeResults(ctx, manager.runProperties)) {
             throw ErrorStatusException(403, "Access denied.", ctx)
         }
-            val rac = ctx.runActionContext()
-            val aggregators = manager.currentTask(rac)?.teamGroupAggregators ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
-            val teamGroups = manager.template.teamGroups.toList()
-            teamGroups.map { ApiTeamGroupValue(it.name!!, aggregators[it.id]?.lastValue ?: 0.0) }
-            return emptyList()
-
+        val task = TeamGroupScores.currentTask(manager)
+            ?: throw ErrorStatusException(404, "No active task in evaluation ${ctx.evaluationId()}.", ctx)
+        return TeamGroupScores.refresh(manager, task, AccessManager.audienceOf(ctx, manager))
     }
 }

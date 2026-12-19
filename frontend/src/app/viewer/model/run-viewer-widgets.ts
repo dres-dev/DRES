@@ -19,12 +19,15 @@ export class Widget {
     new Widget('scoreboard', 'Scoreboard'),
     new Widget('recent_submissions', 'Recent Submissions'),
     new Widget('compact_score_graph', 'Compact Score Graph'),
+    new Widget('team_group_score', 'Team Group Scores'),
   ];
 
   /** The {@link Widget}s available at the bottom of the viewer. */
   public static BOTTOM_WIDGETS: Array<Widget> = [
     new Widget('team_score', 'Team Scores'),
+    new Widget('team_group_score', 'Team Group Scores'),
     new Widget('compact_team_score', 'Compact Team Scores'),
+    new Widget('compact_team_group_score', 'Compact Team Group Scores'),
   ];
 
   /** Given a name and a default, this resolves and returns a {@link Widget} of the group {@link CENTER_WIDGETS} */

@@ -1,0 +1,46 @@
+<div class="group-viewer" [class.compact]="compact">
+  <ng-container *ngIf="groups$ | async as groups; else empty">
+    <div *ngIf="groups.length === 0" class="empty">No team groups are defined for this run.</div>
+
+    <table *ngIf="!compact && groups.length > 0" class="group-list">
+      <thead>
+        <tr>
+          <th class="rank">#</th>
+          <th>Team group</th>
+          <th class="value">Value</th>
+          <th>Teams</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let group of groups; trackBy: trackById" [class.podium]="group.rank <= 3 && group.value > 0">
+          <td class="rank">{{ group.rank }}</td>
+          <td class="name">{{ group.name }}</td>
+          <td class="value">
+            {{ group.value | number: '1.0-0' }}
+            <span class="aggregation">{{ aggregationLabel(group.aggregation) }}</span>
+          </td>
+          <td class="members">
+            <span *ngFor="let member of group.members" class="member" [matTooltip]="member">{{ member }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div *ngIf="compact" class="group-grid">
+      <div *ngFor="let group of groups; trackBy: trackById" class="tile" [class.podium]="group.rank <= 3 && group.value > 0">
+        <div class="tile-header">
+          <span class="rank-badge">#{{ group.rank }}</span>
+          <h3 [matTooltip]="group.name">{{ group.name }}</h3>
+        </div>
+        <p class="value" [matTooltip]="aggregationLabel(group.aggregation)">{{ group.value | number: '1.0-0' }}</p>
+        <p class="members">
+          <span *ngFor="let member of group.members" class="member" [matTooltip]="member">{{ member }}</span>
+        </p>
+      </div>
+    </div>
+  </ng-container>
+
+  <ng-template #empty>
+    <div class="empty">Team group values are not available yet.</div>
+  </ng-template>
+</div>

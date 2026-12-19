@@ -8,18 +8,18 @@
         <mat-card-subtitle><strong>Description:</strong> {{ (info | async)?.name }}</mat-card-subtitle>
 
         <div class="spacer-flex"></div>
-        <app-task-controls *ngIf="(info | async)?.type === 'ASYNCHRONOUS'" [asynchronous]="(info | async)?.type === 'ASYNCHRONOUS'" [runState]="state"></app-task-controls>
+        <app-task-controls
+          *ngIf="(info | async)?.type === 'ASYNCHRONOUS'"
+          [asynchronous]="(info | async)?.type === 'ASYNCHRONOUS'"
+          [runState]="state"
+        ></app-task-controls>
         <div class="spacer-flex"></div>
 
         <button mat-icon-button [matMenuTriggerFor]="layoutPresetsMenu" matTooltip="Layout Presets">
           <mat-icon>auto_awesome_motion</mat-icon>
         </button>
         <mat-menu #layoutPresetsMenu="matMenu">
-          <button 
-            *ngFor="let preset of layoutPresets" 
-            mat-menu-item 
-            (click)="applyLayoutPreset(preset.config)"
-          >
+          <button *ngFor="let preset of layoutPresets" mat-menu-item (click)="applyLayoutPreset(preset.config)">
             <mat-icon>{{ preset.icon }}</mat-icon>
             <span>{{ preset.name }}</span>
           </button>
@@ -112,28 +112,27 @@
         [competitionOverview]="true"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
       <app-scoreboard-viewer
         *ngSwitchCase="'task_type_score'"
         [competitionOverview]="false"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
-      <app-leaderboard-viewer
-        *ngSwitchCase="'scoreboard'"
+      <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
+      <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
+      <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
         [info]="info"
         [state]="state"
-      ></app-leaderboard-viewer>
-      <app-recent-submissions
-        *ngSwitchCase="'recent_submissions'"
-        [info]="info"
-        [state]="state"
-      ></app-recent-submissions>
-      <app-compact-score-graph
-        *ngSwitchCase="'compact_score_graph'"
-        [info]="info"
-        [state]="state"
-      ></app-compact-score-graph>
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
 
     <div
@@ -156,28 +155,27 @@
         [competitionOverview]="true"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
       <app-scoreboard-viewer
         *ngSwitchCase="'task_type_score'"
         [competitionOverview]="false"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
-      <app-leaderboard-viewer
-        *ngSwitchCase="'scoreboard'"
+      <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
+      <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
+      <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
         [info]="info"
         [state]="state"
-      ></app-leaderboard-viewer>
-      <app-recent-submissions
-        *ngSwitchCase="'recent_submissions'"
-        [info]="info"
-        [state]="state"
-      ></app-recent-submissions>
-      <app-compact-score-graph
-        *ngSwitchCase="'compact_score_graph'"
-        [info]="info"
-        [state]="state"
-      ></app-compact-score-graph>
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
 
     <div
@@ -200,45 +198,82 @@
         [competitionOverview]="true"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
       <app-scoreboard-viewer
         *ngSwitchCase="'task_type_score'"
         [competitionOverview]="false"
         [info]="info"
         [state]="state"
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
       ></app-scoreboard-viewer>
-      <app-leaderboard-viewer
-        *ngSwitchCase="'scoreboard'"
+      <app-leaderboard-viewer *ngSwitchCase="'scoreboard'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-leaderboard-viewer>
+      <app-recent-submissions *ngSwitchCase="'recent_submissions'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-recent-submissions>
+      <app-compact-score-graph *ngSwitchCase="'compact_score_graph'" [info]="info" [state]="state" [refreshEvents]="refreshEvents" [reconnected]="reconnected"></app-compact-score-graph>
+      <app-team-group-viewer
+        *ngSwitchCase="'team_group_score'"
         [info]="info"
         [state]="state"
-      ></app-leaderboard-viewer>
-      <app-recent-submissions
-        *ngSwitchCase="'recent_submissions'"
-        [info]="info"
-        [state]="state"
-      ></app-recent-submissions>
-      <app-compact-score-graph
-        *ngSwitchCase="'compact_score_graph'"
-        [info]="info"
-        [state]="state"
-      ></app-compact-score-graph>
+        [refreshEvents]="refreshEvents"
+        [reconnected]="reconnected"
+      ></app-team-group-viewer>
     </div>
   </div>
 
-  <div class="footer" *ngIf="bottomWidget | async" [ngSwitch]="(bottomWidget | async)?.name">
+  <div class="footer" *ngIf="bottomWidget | async as bottom" [ngSwitch]="bottom?.name">
+    <div class="footer-switch" *ngIf="hasTeamGroups | async">
+      <button
+        mat-icon-button
+        class="switch"
+        [class.active]="!bottom.name.includes('group')"
+        (click)="switchBottomTeamsMode(false, bottom)"
+        matTooltip="Show the teams"
+      >
+        <mat-icon>groups</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        class="switch"
+        [class.active]="bottom.name.includes('group')"
+        (click)="switchBottomTeamsMode(true, bottom)"
+        matTooltip="Show the team groups"
+      >
+        <mat-icon>workspaces</mat-icon>
+      </button>
+    </div>
     <app-teams-viewer
       *ngSwitchCase="'team_score'"
       [runId]="evaluationId"
       [taskEnded]="taskEnded"
       [info]="info"
       [state]="state"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
     ></app-teams-viewer>
     <app-compact-teams-viewer
       *ngSwitchCase="'compact_team_score'"
       [info]="info"
       [state]="state"
       [taskEnded]="taskEnded"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
     ></app-compact-teams-viewer>
+    <app-team-group-viewer
+      *ngSwitchCase="'team_group_score'"
+      [info]="info"
+      [state]="state"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
+    ></app-team-group-viewer>
+    <app-team-group-viewer
+      *ngSwitchCase="'compact_team_group_score'"
+      [compact]="true"
+      [info]="info"
+      [state]="state"
+      [refreshEvents]="refreshEvents"
+      [reconnected]="reconnected"
+    ></app-team-group-viewer>
   </div>
 </div>
-

@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, filter, map, shareReplay, switchMap, tap } from 'rxjs/operators';
-import { Observable, of } from 'rxjs';
+import { BehaviorSubject, combineLatest, EMPTY, Observable, of, Subscription } from 'rxjs';
+import { catchError, combineLatestWith, filter, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import {
   ApexAxisChartSeries,
   ApexChart,
@@ -13,16 +13,18 @@ import {
   ApexXAxis,
   ApexYAxis,
 } from 'ng-apexcharts';
-import {ApiEvaluationInfo, EvaluationScoresService, EvaluationService} from '../../../../openapi';
+import { ApiEvaluationInfo, ApiScoreSeries, EvaluationScoresService, EvaluationService } from '../../../../openapi';
+import { WebSocketService } from '../../services/websocket.service';
+import { PollCadence } from '../../services/poll-cadence';
 
 @Component({
-    selector: 'app-score-history',
-    templateUrl: './run-score-history.component.html',
-    styleUrls: ['./run-score-history.component.scss'],
-    standalone: false
+  selector: 'app-score-history',
+  templateUrl: './run-score-history.component.html',
+  styleUrls: ['./run-score-history.component.scss'],
+  standalone: false,
 })
-export class RunScoreHistoryComponent {
-  /** List of available scoreboards (by name). */
+export class RunScoreHistoryComponent implements OnDestroy {
+  /** Names of the series that can be plotted: the run's scoreboards and its team groups. */
   public scoreboards: Observable<string[]>;
   /** Title for the time series graph. */
   public title: Observable<ApexTitleSubtitle>;
@@ -103,29 +105,24 @@ export class RunScoreHistoryComponent {
   /** Run ID displayed by the current {@link RunScoreHistoryComponent}. */
   private runId: Observable<string>;
 
-  /**
-   * Default constructor for {@link RunScoreHistoryComponent}
-   *
-   * @param router The {@link Router} instance used for navigation.
-   * @param activeRoute The {@link ActivatedRoute} instance used for navigation.
-   * @param runService The {@link CompetitionRunService} used to load run information.
-   * @param scoreService The {@link CompetitionRunScoresService} used to load score information
-   */
+  /** The series currently plotted; issuing a value reloads it. */
+  private readonly selection = new BehaviorSubject<string>(null);
+  private readonly pollCadence = new PollCadence(this.webSocketService, 'score-history');
+  private readonly subscription = new Subscription();
+
   constructor(
     private router: Router,
     private activeRoute: ActivatedRoute,
     private runService: EvaluationService,
-    private scoreService: EvaluationScoresService
+    private scoreService: EvaluationScoresService,
+    private webSocketService: WebSocketService
   ) {
     /* Information about current run. */
     this.runId = this.activeRoute.params.pipe(map((a) => a.runId));
     this.runInfo = this.runId.pipe(
       switchMap((runId) =>
         this.runService.getApiV2EvaluationByEvaluationIdInfo(runId).pipe(
-          catchError((err, o) => {
-            console.log(
-              `[ScoreHistoryComponent] There was an error while loading information in the current run: ${err?.message}`
-            );
+          catchError((err) => {
             if (err.status === 404) {
               this.router.navigate(['/template/list']);
             }
@@ -149,72 +146,89 @@ export class RunScoreHistoryComponent {
       })
     );
 
-    /* List of scoreboard for the current run ID. */
+    /* Plottable series of the current run. Team groups come from the same list, since they are served as series too. */
     this.scoreboards = this.runId.pipe(
       switchMap((runId) =>
-        this.scoreService.getApiV2ScoreEvaluationByEvaluationIdTeamGroupList(runId).pipe(
-          catchError((err, o) => {
-            console.log(
-              `[ScoreHistoryComponent] There was an error while loading information in the current run: ${err?.message}`
-            );
-            if (err.status === 404) {
-              this.router.navigate(['/template/list']);
-            }
-            return of([]);
+        combineLatest([
+          this.scoreService.getApiV2EvaluationByEvaluationIdScoreboardList(runId).pipe(catchError(() => of([]))),
+          this.runService.getApiV2EvaluationByEvaluationIdInfo(runId).pipe(catchError(() => of(null))),
+        ]).pipe(
+          map(([scoreboards, info]) => {
+            const groups = (info?.teamGroups ?? []).map((group) => group.name);
+            return [...groups, ...scoreboards.filter((name) => !groups.includes(name))];
           })
         )
       ),
-      tap((s) => {
-        if (s.length > 0 && this.selectedScoreboard == null) {
-          this.selectedScoreboard = s[0]; /* Default selection. */
+      tap((names) => {
+        if (names.length > 0 && this.selectedScoreboard == null) {
+          this.onSelect(names[0]);
         }
       }),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    // FIXME got that handler missing?
-
-    /* Load time series data should be visualized. */
-    /*const scores = this.runId.pipe(
-      mergeMap((r) =>
-        interval(2000).pipe(
-          switchMap((i) => {
-            return this.scoreService.getApiV1ScoreRunWithRunidSeriesWithScoreboard(r, this.selectedScoreboard).pipe(
-              catchError((err, o) => {
-                console.log(`[ScoreHistoryComponent] There was an error while loading scores for run: ${err?.message}`);
+    /* The series are re-read while the page is open, so a running evaluation grows instead of freezing. */
+    this.series = this.selection.pipe(
+      filter((name) => !!name),
+      combineLatestWith(this.runId),
+      switchMap(([scoreboard, runId]) =>
+        this.webSocketService.fallbackPolling().pipe(
+          switchMap(() =>
+            this.scoreService.getApiV2ScoreEvaluationByEvaluationIdSeriesByScoreboard(runId, scoreboard).pipe(
+              tap((answerSeries) => this.pollCadence.observe(answerSeries)),
+              catchError((err) => {
                 if (err.status === 404) {
                   this.router.navigate(['/template/list']);
                 }
-                return of(null);
-              }),
-              filter((q) => q != null)
-            );
-          })
+                return of([]);
+              })
+            )
+          )
         )
       ),
-      shareReplay({ bufferSize: 1, refCount: true })
-    );*/
-
-    /* Prepare time series data. */
-    /*
-    const series = combineLatest([scores, this.runInfo]).pipe(
-      map(([data, run]) => {
-        /* Prepare data structure for ApexCharts. */
-        /*
-        const array: ApexAxisChartSeries = [];
-        for (const s of data) {
-          const team = run.teams.find((t) => t.uid === s.team);
-          array.push({
-            name: team.name,
-            data: s.points.map((p) => {
-              return { x: p.timestamp, y: p.score, strokeColor: team.color, fillColor: team.color };
-            }),
-          });
-        }
-        return array;
-      })
+      combineLatestWith(this.runInfo),
+      map(([answerSeries, info]) => this.toChartSeries(answerSeries, info))
     );
-    this.series = concat(of([{ name: 'Empty', data: [] }]), series);
-    */
+
+    this.subscription.add(this.scoreboards.subscribe());
+  }
+
+  /** Selects the series to plot. */
+  public onSelect(name: string) {
+    this.selectedScoreboard = name;
+    this.selection.next(name);
+  }
+
+  ngOnDestroy(): void {
+    this.subscription.unsubscribe();
+  }
+
+  /**
+   * Turns the raw series into chart data, naming groups by their group name and teams by their team name.
+   *
+   * The backend reports the aggregate id in the series' `team` field, so a group id is looked up in the run's groups
+   * first; only then is a team assumed.
+   */
+  private toChartSeries(answerSeries: ApiScoreSeries[], info: ApiEvaluationInfo | null): ApexAxisChartSeries {
+    if (!answerSeries || answerSeries.length === 0) {
+      return [];
+    }
+    const groups = new Map((info?.teamGroups ?? []).map((group) => [group.id, group]));
+    const teams = new Map((info?.teams ?? []).map((team) => [team.id, team]));
+
+    return answerSeries.map((entry) => {
+      const group = groups.get(entry.team);
+      const members = (group?.teams ?? []).map((id) => teams.get(id)).filter((team) => !!team);
+      const name = group?.name ?? teams.get(entry.team)?.name ?? entry.team;
+      const color = members[0]?.color;
+      return {
+        name,
+        data: (entry.points ?? []).map((point) => ({
+          x: point.timestamp,
+          y: point.score,
+          ...(color ? { strokeColor: color, fillColor: color } : {}),
+        })),
+      };
+    });
   }
 }
